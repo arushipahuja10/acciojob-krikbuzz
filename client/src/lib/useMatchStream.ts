@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   Ball,
   ChatMessage,
+  InningsSummary,
   LeaderboardEntry,
   Match,
   WsServerEvent,
@@ -20,6 +21,7 @@ export function useMatchStream(matchId: string) {
   const [balls, setBalls] = useState<Ball[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [inningsSummaries, setInningsSummaries] = useState<InningsSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
@@ -35,10 +37,11 @@ export function useMatchStream(matchId: string) {
 
   const fetchMatchMeta = useCallback(async () => {
     try {
-      const [matchRes, lbRes, chatRes] = await Promise.all([
+      const [matchRes, lbRes, chatRes, sumRes] = await Promise.all([
         fetch(`/api/matches/${matchId}`),
         fetch(`/api/matches/${matchId}/leaderboard`),
         fetch(`/api/matches/${matchId}/chat`),
+        fetch(`/api/matches/${matchId}/summaries`),
       ]);
       if (!matchRes.ok) throw new Error('Unable to load match details');
       const data = await matchRes.json();
@@ -50,6 +53,10 @@ export function useMatchStream(matchId: string) {
       if (chatRes.ok) {
         const chatData = await chatRes.json();
         setChatMessages(chatData.messages ?? []);
+      }
+      if (sumRes.ok) {
+        const sumData = await sumRes.json();
+        setInningsSummaries(sumData.summaries ?? []);
       }
       setError(null);
     } catch (err) {
@@ -121,6 +128,11 @@ export function useMatchStream(matchId: string) {
             if (prev.some((m) => m.id === event.message.id)) return prev;
             return [...prev.slice(-79), event.message];
           });
+        } else if (event.type === 'innings_summary') {
+          setInningsSummaries((prev) => {
+            const filtered = prev.filter((s) => s.innings !== event.summary.innings);
+            return [...filtered, event.summary].sort((a, b) => a.innings - b.innings);
+          });
         } else if (event.type === 'prediction_scored') {
           setPredictionNotice(
             `Over ${event.over} scored: ${event.actualRuns} runs (${event.actualBucket})`
@@ -138,6 +150,7 @@ export function useMatchStream(matchId: string) {
           lastSeqRef.current = 0;
           setBalls([]);
           setLeaderboard([]);
+          setInningsSummaries([]);
           fetchMatchMeta();
         }
       } catch {
@@ -203,6 +216,7 @@ export function useMatchStream(matchId: string) {
     scoreboard,
     leaderboard,
     chatMessages,
+    inningsSummaries,
     loading,
     error,
     connectionState,

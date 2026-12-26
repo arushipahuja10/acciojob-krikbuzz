@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { aiRouter } from './modules/ai/ai.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
@@ -27,6 +28,7 @@ export function createApp() {
   app.use('/api/matches', matchesRouter);
   app.use('/api/matches/:id', predictionsRouter);
   app.use('/api/matches/:id', chatRouter);
+  app.use('/api/matches/:id', aiRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });

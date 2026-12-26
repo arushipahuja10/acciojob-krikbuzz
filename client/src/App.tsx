@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, MessageSquare, Sparkles, Trophy } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
-import { Badge } from './components/ui/Badge';
-import { Card } from './components/ui/Card';
+import { AskMatchPanel } from './features/ask/AskMatchPanel';
 import { useAuth } from './features/auth/AuthContext';
 import { FanChatPanel } from './features/chat/FanChatPanel';
 import { BallFeed } from './features/feed/BallFeed';
+import { InningsSummaryBanner } from './features/feed/InningsSummaryBanner';
 import { PredictionsPanel } from './features/predictions/PredictionsPanel';
 import { ScoreboardCard } from './features/scoreboard/ScoreboardCard';
 import { useMatchStream } from './lib/useMatchStream';
@@ -31,6 +31,7 @@ export function App() {
     scoreboard,
     leaderboard,
     chatMessages,
+    inningsSummaries,
     loading,
     error,
     connectionState,
@@ -120,7 +121,8 @@ export function App() {
 
         {/* Desktop 2-column split / Mobile single-tab view */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className={`lg:col-span-7 ${activeTab === 'commentary' ? 'block' : 'hidden lg:block'}`}>
+          <div className={`lg:col-span-7 space-y-4 ${activeTab === 'commentary' ? 'block' : 'hidden lg:block'}`}>
+            <InningsSummaryBanner summaries={inningsSummaries} />
             <BallFeed
               balls={balls}
               loading={loading}
@@ -170,19 +172,7 @@ export function App() {
               <FanChatPanel matchId="demo" messages={chatMessages} />
             )}
 
-            {activeTab === 'ask' && (
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-vanilla">
-                    Ask the Match
-                  </h2>
-                  <Badge tone="moss">Phase 7</Badge>
-                </div>
-                <p className="text-xs text-vanilla/70 leading-relaxed">
-                  Ask stats questions grounded strictly on live PostgreSQL match data. Arriving in Phase 7.
-                </p>
-              </Card>
-            )}
+            {activeTab === 'ask' && <AskMatchPanel matchId="demo" />}
           </div>
         </div>
       </div>

@@ -4,6 +4,8 @@ import { checkDbHealth, closeDb } from './config/db.js';
 import { env } from './config/env.js';
 import { closeRedis } from './config/redis.js';
 import { runMigrations } from './db/migrate.js';
+import { generateBallCommentaryAsync } from './modules/ai/commentary.service.js';
+import { generateInningsSummary } from './modules/ai/summary.service.js';
 import { scoreCompletedOver } from './modules/predictions/predictions.service.js';
 import { wsHub } from './modules/realtime/wsHub.js';
 import {
@@ -21,8 +23,19 @@ async function bootstrap() {
   }
 
   registerOnBallHook(async ({ ball, overCompleted, inningsEnded }) => {
+    // Non-blocking AI commentary (runs concurrently, never delays ball WS event)
+    generateBallCommentaryAsync(ball).catch((err) => {
+      console.warn('[ai] Commentary error:', err instanceof Error ? err.message : err);
+    });
+
     if (overCompleted || inningsEnded) {
       await scoreCompletedOver(ball.matchId, ball.innings, ball.over);
+    }
+
+    if (inningsEnded) {
+      generateInningsSummary(ball.matchId, ball.innings).catch((err) => {
+        console.warn('[ai] Innings summary error:', err instanceof Error ? err.message : err);
+      });
     }
   });
 
