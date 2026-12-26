@@ -1,6 +1,6 @@
 # Krikbuzz Live — Real-Time Cricket Match Centre
 
-An authentic, mobile-first real-time cricket match centre featuring sub-second WebSocket fan-out, lossless reconnect replay, over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, non-blocking AI ball commentary, strictly grounded match Q&A, multi-match switching, and PWA offline/voice/notification capabilities.
+An authentic, mobile-first real-time cricket match centre featuring sub-second WebSocket fan-out, lossless reconnect replay, over predictions with a live leaderboard, rate-limited & AI-moderated fan chat, non-blocking AI ball commentary, strictly grounded match Q&A, multi-match switching, team flags & boundary/victory celebrations, natural live commentary audio, and PWA offline/voice/notification capabilities.
 
 ---
 
@@ -53,14 +53,14 @@ npm start --workspace=server
 
 ## Test Logins & Roles
 
-In `AUTH_MODE=local`, `npm run db:migrate` seeds two ready-to-use accounts (or you can sign up with any email—emails in `ADMIN_EMAILS` get `admin`):
+`npm run db:migrate` seeds two ready-to-use accounts in PostgreSQL for `AUTH_MODE=local` (or you can sign up with any email—emails in `ADMIN_EMAILS` get `admin`):
 
 | Role | Email | Password | Capabilities |
 | :--- | :--- | :--- | :--- |
 | **Fan** | `fan@krikbuzz.live` | `password123` | Predict overs, chat, Ask Stats; `403` on `/simulate` |
 | **Admin** | `admin@krikbuzz.live` | `password123` | All fan features + `POST /api/matches/:id/simulate` (`Bowl` button) |
 
-*(If `AUTH_MODE=firebase` is enabled, sign up directly via the UI, Google Sign-In, or `POST /api/auth/signup`; any email listed in `ADMIN_EMAILS` is promoted to `admin`.)*
+*(If `AUTH_MODE=firebase` is enabled, sign up via the UI, Google Sign-In, or `POST /api/auth/signup`; any email listed in `ADMIN_EMAILS` is promoted to `admin`.)*
 
 ---
 
@@ -68,17 +68,17 @@ In `AUTH_MODE=local`, `npm run db:migrate` seeds two ready-to-use accounts (or y
 
 | Area | Requirement | Status |
 | :--- | :--- | :--- |
-| **M1** | Auth & server-enforced roles (`fan`, `admin`) + Google Sign-In | Done |
+| **M1** | Auth & server-enforced roles (`fan`, `admin`) + Google Sign-In/Sign-Up | Done |
 | **M2** | Sequenced deliveries, legal-ball overs, CRR, Full Scorecard, always-live `demo` simulator + `ind-aus` & `eng-sa` | Done |
-| **M3** | Native `/ws?matchId=<id>&since=<seq>` `<1s` fan-out (benchmarked `max 16ms` across 50 clients) + zero-gap replay | Done |
+| **M3** | Native `/ws?matchId=<id>&since=<seq>` `<1s` fan-out (benchmarked `max 11–16ms` across 50 clients) + zero-gap replay | Done |
 | **M4** | Over bucket predictions (`0-5`, `6-10`, `11+`), locked on ball 1, no duplicates, `10`/`3` scoring, live leaderboard | Done |
 | **M5** | Real-time fan chat, Redis sliding-window `5 msgs / 10s` (`429`), AI abuse moderation (`422`) | Done |
 | **M6** | Non-blocking 1-line AI ball commentary; strictly Postgres-grounded "Ask the Match" with refusal guardrails | Done |
-| **M7** | Mobile-first responsive Cricbuzz-style UI, Light/Dark mode, skeletons, error states, ARIA live regions | Done |
+| **M7** | Mobile-first Cricbuzz-style UI, Light/Dark mode, smooth commentary transitions, skeletons, error states, ARIA live regions | Done |
 | **G1** | Horizontal WS scaling across 2+ instances via Redis Pub/Sub (`4101` & `4102` verified) | Done |
 | **G2** | 3-highlight AI innings summary on innings end | Done |
 | **Bonus** | Push notifications for wickets (`Wickets` bell), Offline Scorecard PWA (`sw.js` + snapshot), Voice "Ask the Match" | Done |
-| **Extras** | Live Match Switcher dropdown, collapsible full-height Cricket News RSS sidebar, `Fact` button (20s auto-dismiss) | Done |
+| **Extras** | Live Match Switcher dropdown, team flags, `4`/`6` card confetti, 15s full-screen waving-flag victory celebration + music, natural Live Audio commentary toggle, collapsible full-height Cricket News sidebar (`GET /api/news`), `Fact` button (20s auto-dismiss) | Done |
 
 ---
 
@@ -117,4 +117,4 @@ npm run test:e2e  # Boots 2 live instances (:4101 & :4102), tests all contract r
 | **Innings Summary** (`summary.service.ts`) | Triggered on `inningsEnded`; generates 3 highlights strictly from innings totals and leaders JSON. | Deterministic 3-highlight summary |
 
 ### Development Tooling
-- Built iteratively with AI coding assistance across architecture planning, modular TypeScript scaffolding, Cricbuzz-style UI refinement, and automated unit/E2E verification; all generated code, migrations, and contract/load tests were reviewed and executed locally against PostgreSQL and Redis.
+- Built iteratively with AI coding assistance across architecture planning, modular TypeScript scaffolding, Cricbuzz-style UI refinement, audio/canvas celebrations, and automated unit/E2E verification; all generated code, migrations, and contract/load tests were verified locally against PostgreSQL and Redis.

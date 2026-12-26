@@ -5,12 +5,12 @@
 ```mermaid
 flowchart LR
   subgraph Clients["Web / PWA Clients"]
-    UI["React + Vite + Tailwind\n(Scoreboard, Scorecard, News, Voice Ask)"]
+    UI["React + Vite + Tailwind\n(Scoreboard, Scorecard, News, Voice Ask,\nLive Audio TTS, Confetti & Victory Flag)"]
     SW["Service Worker (sw.js)\nOffline Cache + Wicket Push"]
   end
 
   subgraph Edge["API & Realtime Tier (Horizontally Scalable)"]
-    API1["Node Instance 1 (:4000 / :4101)\nExpress REST + wsHub + Simulator"]
+    API1["Node Instance 1 (:4000 / :4101)\nExpress SPA + REST + wsHub + Simulator"]
     API2["Node Instance 2 (:4102)\nExpress REST + wsHub"]
   end
 
@@ -82,5 +82,5 @@ Defined in `server/src/db/schema.sql`:
 | :--- | :--- | :--- |
 | **Native `ws` + Redis Pub/Sub** vs Socket.IO | Exact `/ws?matchId&since` contract compliance, minimal framing overhead, easy cross-instance sync. | At 100k concurrent sockets, per-socket `JSON.stringify` and OS FD limits hit single-node limits. **Mitigation**: Serialize ball payload once per match, scale WS gateway pods behind an L7 LB, and shard by `matchId`. |
 | **Postgres Replay Query** (`seq > since`) | Simple, ACID-durable single source of truth. | A mass reconnect storm (e.g., 50k fans dropping during a wicket) would hit Postgres read capacity. **Mitigation**: Cache recent match balls in a Redis Sorted Set (`ZRANGEBYSCORE`) to serve short-drop replays from RAM, plus read replicas. |
-| **Dual Auth (`firebase` + `local`)** | Real Firebase Auth (Email + Google) for production, deterministic JWT mode for isolated CI/contract suites. | Requires keeping `users.role` synced in Postgres for server-enforced `admin` authorization. |
-| **Client-Side Derived Scoreboard** | Zero extra HTTP round-trips per ball; instant `<16ms` UI update + offline scorecard capability. | Assumes all clients use the same deterministic reducer (`scoreboard.ts`) shared conceptually with the server. |
+| **Dual Auth (`firebase` + `local`)** | Real Firebase Auth (Email + Google) for production, deterministic JWT mode for isolated CI/contract suites. | Requires keeping `users.role` synced in Postgres for server-enforced `admin` authorization (plus client token refresh via `onIdTokenChanged`). |
+| **Client-Side Derived Scoreboard & Web Audio/Canvas FX** | Zero extra HTTP round-trips per ball; instant `<16ms` UI, offline scorecard, and zero external audio/confetti asset dependencies. | Assumes browser support for HTML5 Canvas & Web Speech/Audio APIs (gracefully hidden/degraded when unsupported). |
