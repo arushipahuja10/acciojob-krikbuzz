@@ -1,8 +1,14 @@
-import { Play, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import { Bell, BellOff, Play, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { Ball, InningsScoreboard, Match } from '@krikbuzz/shared';
 import { Card } from '../../components/ui/Card';
 import { Skeleton } from '../../components/ui/Skeleton';
 import type { ConnectionState } from '../../lib/useMatchStream';
+import {
+  getSavedWicketAlertsEnabled,
+  isNotificationSupported,
+  toggleWicketAlerts,
+} from '../../lib/wicketAlerts';
 
 interface ScoreboardCardProps {
   match: Match | null;
@@ -12,6 +18,7 @@ interface ScoreboardCardProps {
   connectionState: ConnectionState;
   simulatedOffline: boolean;
   caughtUpNotice: string | null;
+  cachedAt?: string | null;
   isAdmin: boolean;
   onToggleOffline: () => void;
   onAdminSimulate?: () => void;
@@ -60,11 +67,22 @@ export function ScoreboardCard({
   connectionState,
   simulatedOffline,
   caughtUpNotice,
+  cachedAt,
   isAdmin,
   onToggleOffline,
   onAdminSimulate,
   simulatingBall = false,
 }: ScoreboardCardProps) {
+  const [alertsEnabled, setAlertsEnabled] = useState(getSavedWicketAlertsEnabled);
+  const [alertError, setAlertError] = useState<string | null>(null);
+
+  async function handleToggleAlerts() {
+    setAlertError(null);
+    const res = await toggleWicketAlerts(alertsEnabled);
+    setAlertsEnabled(res.enabled);
+    if (res.error) setAlertError(res.error);
+  }
+
   if (loading && !match) {
     return (
       <Card className="p-5 space-y-4">
@@ -122,7 +140,42 @@ export function ScoreboardCard({
           <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
             <span className={`h-2 w-2 rounded-full ${statusText.dot}`} aria-hidden="true" />
             {statusText.label}
+            {connectionState === 'offline' && cachedAt && (
+              <span className="hidden sm:inline font-mono text-[10px]">
+                (cached{' '}
+                {new Date(cachedAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                )
+              </span>
+            )}
           </span>
+
+          {isNotificationSupported() && (
+            <button
+              type="button"
+              onClick={handleToggleAlerts}
+              aria-pressed={alertsEnabled}
+              title={
+                alertsEnabled
+                  ? 'Wicket push alerts enabled (click to disable)'
+                  : 'Enable push notifications for wickets'
+              }
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                alertsEnabled
+                  ? 'bg-paradise text-white'
+                  : 'bg-surface-2 text-ink-secondary hover:opacity-85'
+              }`}
+            >
+              {alertsEnabled ? (
+                <Bell className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <BellOff className="h-3 w-3" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Wickets</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -163,6 +216,11 @@ export function ScoreboardCard({
 
       {/* Primary Score Section */}
       <div className="p-4 sm:p-5">
+        {alertError && (
+          <p role="alert" className="mb-3 rounded bg-paradise/10 px-3 py-1.5 text-xs text-paradise">
+            {alertError}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div

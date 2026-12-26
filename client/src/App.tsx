@@ -44,6 +44,7 @@ export function App() {
     simulatedOffline,
     caughtUpNotice,
     predictionNotice,
+    cachedAt,
     toggleSimulatedOffline,
     retry,
   } = useMatchStream('demo');
@@ -93,6 +94,7 @@ export function App() {
           connectionState={connectionState}
           simulatedOffline={simulatedOffline}
           caughtUpNotice={caughtUpNotice}
+          cachedAt={cachedAt}
           isAdmin={user?.role === 'admin'}
           onToggleOffline={toggleSimulatedOffline}
           onAdminSimulate={handleAdminSimulate}

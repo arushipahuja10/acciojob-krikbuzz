@@ -8,6 +8,7 @@ import type {
   WsServerEvent,
 } from '@krikbuzz/shared';
 import { computeClientScoreboard } from './scoreboard';
+import { notifyWicket } from './wicketAlerts';
 
 export type ConnectionState =
   | 'connecting'
@@ -16,24 +17,79 @@ export type ConnectionState =
   | 'reconnecting'
   | 'offline';
 
+interface OfflineSnapshot {
+  match: Match;
+  balls: Ball[];
+  savedAt: string;
+}
+
+function snapshotKey(matchId: string): string {
+  return `krikbuzz_offline_snapshot_${matchId}`;
+}
+
+function readOfflineSnapshot(matchId: string): OfflineSnapshot | null {
+  try {
+    const raw = localStorage.getItem(snapshotKey(matchId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as OfflineSnapshot;
+    if (parsed?.match && Array.isArray(parsed?.balls)) return parsed;
+  } catch {
+    // ignore corrupt snapshot
+  }
+  return null;
+}
+
 export function useMatchStream(matchId: string) {
-  const [match, setMatch] = useState<Match | null>(null);
-  const [balls, setBalls] = useState<Ball[]>([]);
+  const initialSnapshot = useMemo(() => readOfflineSnapshot(matchId), [matchId]);
+
+  const [match, setMatch] = useState<Match | null>(initialSnapshot?.match ?? null);
+  const [balls, setBalls] = useState<Ball[]>(initialSnapshot?.balls ?? []);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [inningsSummaries, setInningsSummaries] = useState<InningsSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialSnapshot);
   const [error, setError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [caughtUpNotice, setCaughtUpNotice] = useState<string | null>(null);
   const [predictionNotice, setPredictionNotice] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(
+    initialSnapshot?.savedAt ?? null
+  );
 
-  const lastSeqRef = useRef(0);
+  const lastSeqRef = useRef(
+    initialSnapshot?.balls.length
+      ? initialSnapshot.balls[initialSnapshot.balls.length - 1].seq
+      : 0
+  );
+  const matchRef = useRef<Match | null>(match);
+  matchRef.current = match;
+
+  const ballsRef = useRef<Ball[]>(balls);
+  ballsRef.current = balls;
+
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimerRef = useRef<number | null>(null);
   const retryAttemptRef = useRef(0);
   const replayedThisConnectRef = useRef(0);
+  const isReplayingRef = useRef(true);
+
+  // Persist scorecard snapshot for offline PWA use
+  useEffect(() => {
+    if (!match || balls.length === 0) return;
+    const savedAt = new Date().toISOString();
+    try {
+      const payload: OfflineSnapshot = {
+        match,
+        balls: balls.slice(-240),
+        savedAt,
+      };
+      localStorage.setItem(snapshotKey(matchId), JSON.stringify(payload));
+      setCachedAt(savedAt);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [match, balls, matchId]);
 
   const fetchMatchMeta = useCallback(async () => {
     try {
@@ -60,14 +116,26 @@ export function useMatchStream(matchId: string) {
       }
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load match');
+      // Keep cached offline scorecard visible if snapshot exists
+      const snap = readOfflineSnapshot(matchId);
+      if (snap) {
+        setMatch(snap.match);
+        setBalls(snap.balls);
+        setCachedAt(snap.savedAt);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to load match');
+      }
     } finally {
       setLoading(false);
     }
   }, [matchId]);
 
   const connectWs = useCallback(() => {
-    if (simulatedOffline) return;
+    if (simulatedOffline || !navigator.onLine) {
+      setConnectionState('offline');
+      return;
+    }
 
     if (wsRef.current) {
       wsRef.current.close();
@@ -80,6 +148,7 @@ export function useMatchStream(matchId: string) {
       matchId
     )}&since=${since}`;
 
+    isReplayingRef.current = true;
     setConnectionState(since > 0 ? 'replaying' : 'connecting');
     replayedThisConnectRef.current = 0;
 
@@ -96,12 +165,9 @@ export function useMatchStream(matchId: string) {
           lastSeqRef.current = ball.seq;
           retryAttemptRef.current = 0;
 
-          setConnectionState((prev) => {
-            if (prev === 'replaying') {
-              replayedThisConnectRef.current += 1;
-            }
-            return prev;
-          });
+          if (isReplayingRef.current) {
+            replayedThisConnectRef.current += 1;
+          }
 
           setBalls((prev) => {
             if (prev.some((b) => b.seq === ball.seq)) return prev;
@@ -115,6 +181,13 @@ export function useMatchStream(matchId: string) {
               ? { ...prev, currentInnings: ball.innings }
               : prev
           );
+
+          // Trigger wicket push notification for live wickets (not historical replay)
+          if (!isReplayingRef.current && ball.isWicket) {
+            const nextBalls = [...ballsRef.current, ball];
+            const nextScoreboard = computeClientScoreboard(matchRef.current, nextBalls);
+            notifyWicket(ball, nextScoreboard).catch(() => undefined);
+          }
         } else if (event.type === 'commentary') {
           setBalls((prev) =>
             prev.map((b) =>
@@ -139,6 +212,7 @@ export function useMatchStream(matchId: string) {
           );
           window.setTimeout(() => setPredictionNotice(null), 5000);
         } else if (event.type === 'replay_complete') {
+          isReplayingRef.current = false;
           setConnectionState('live');
           if (replayedThisConnectRef.current > 0 && since > 0) {
             const count = replayedThisConnectRef.current;
@@ -159,7 +233,7 @@ export function useMatchStream(matchId: string) {
     };
 
     ws.onclose = () => {
-      if (simulatedOffline) {
+      if (simulatedOffline || !navigator.onLine) {
         setConnectionState('offline');
         return;
       }
@@ -177,6 +251,22 @@ export function useMatchStream(matchId: string) {
   useEffect(() => {
     fetchMatchMeta();
   }, [fetchMatchMeta]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (!simulatedOffline) {
+        fetchMatchMeta();
+        connectWs();
+      }
+    };
+    const onOffline = () => setConnectionState('offline');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [connectWs, fetchMatchMeta, simulatedOffline]);
 
   useEffect(() => {
     if (simulatedOffline) {
@@ -223,6 +313,7 @@ export function useMatchStream(matchId: string) {
     simulatedOffline,
     caughtUpNotice,
     predictionNotice,
+    cachedAt,
     toggleSimulatedOffline,
     retry,
   };
