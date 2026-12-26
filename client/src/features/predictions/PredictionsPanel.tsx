@@ -31,7 +31,7 @@ export function PredictionsPanel({
   leaderboard,
   predictionNotice,
 }: PredictionsPanelProps) {
-  const { user, token } = useAuth();
+  const { user, token, logout } = useAuth();
   const [myPredictions, setMyPredictions] = useState<Prediction[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
@@ -98,6 +98,10 @@ export function PredictionsPanel({
         }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        logout();
+        throw new Error('Session expired — please sign in again');
+      }
       if (!res.ok) {
         throw new Error(data.error ?? 'Could not submit prediction');
       }

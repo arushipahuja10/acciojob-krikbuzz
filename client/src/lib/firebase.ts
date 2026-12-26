@@ -18,7 +18,7 @@ export function isFirebaseClientConfigured(): boolean {
 
 let app: FirebaseApp | null = null;
 
-function getClientApp(): FirebaseApp {
+export function getClientApp(): FirebaseApp {
   if (!app) {
     app = getApps()[0] ?? initializeApp(firebaseConfig);
   }

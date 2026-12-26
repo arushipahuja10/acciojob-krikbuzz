@@ -69,6 +69,7 @@ export function useMatchStream(matchId: string) {
   ballsRef.current = balls;
 
   const wsRef = useRef<WebSocket | null>(null);
+  const connectWsRef = useRef<() => void>(() => {});
   const retryTimerRef = useRef<number | null>(null);
   const retryAttemptRef = useRef(0);
   const replayedThisConnectRef = useRef(0);
@@ -124,7 +125,32 @@ export function useMatchStream(matchId: string) {
       ]);
       if (!matchRes.ok) throw new Error('Unable to load match details');
       const data = await matchRes.json();
-      setMatch(data.match);
+      const serverMatch = data.match as Match;
+      const serverBallsCount = Number(data.ballsCount ?? 0);
+
+      // If match cycled or server has fewer balls than our cached seq, clear stale cache & resync
+      const cycleChanged =
+        matchRef.current !== null && serverMatch.cycle !== matchRef.current.cycle;
+      const seqAheadOfServer = lastSeqRef.current > serverBallsCount;
+
+      setMatch(serverMatch);
+
+      if (cycleChanged || seqAheadOfServer) {
+        lastSeqRef.current = 0;
+        setBalls([]);
+        try {
+          localStorage.removeItem(snapshotKey(matchId));
+        } catch {
+          // ignore
+        }
+        // Reconnect WS with since=0 to replay current cycle cleanly
+        if (wsRef.current) {
+          wsRef.current.onclose = null;
+          wsRef.current.close();
+          wsRef.current = null;
+          window.setTimeout(() => connectWsRef.current(), 0);
+        }
+      }
       if (lbRes.ok) {
         const lbData = await lbRes.json();
         setLeaderboard(lbData.leaderboard ?? []);
@@ -277,6 +303,8 @@ export function useMatchStream(matchId: string) {
       ws.close();
     };
   }, [fetchMatchMeta, matchId, simulatedOffline]);
+
+  connectWsRef.current = connectWs;
 
   useEffect(() => {
     fetchMatchMeta();
