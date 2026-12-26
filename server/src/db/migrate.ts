@@ -2,6 +2,7 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import bcrypt from 'bcryptjs';
 import { pool, closeDb } from '../config/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -21,6 +22,17 @@ export async function runMigrations(): Promise<void> {
        ('ind-aus', 'India vs Australia — 2nd T20I', 'India', 'Australia', 'IND', 'AUS', 20, 'live', 1, 1),
        ('eng-sa', 'England vs South Africa — Super 8', 'England', 'South Africa', 'ENG', 'SA', 20, 'live', 1, 1)
      ON CONFLICT (id) DO NOTHING;`
+  );
+
+  // Seed demo fan & admin test users for local/contract testing
+  const demoPassHash = await bcrypt.hash('password123', 10);
+  await pool.query(
+    `INSERT INTO users (email, name, password_hash, role)
+     VALUES
+       ('fan@krikbuzz.live', 'Demo Fan', $1, 'fan'),
+       ('admin@krikbuzz.live', 'Match Admin', $1, 'admin')
+     ON CONFLICT (email) DO NOTHING;`,
+    [demoPassHash]
   );
 }
 
