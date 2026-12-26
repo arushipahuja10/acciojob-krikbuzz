@@ -6,6 +6,7 @@ import { aiRouter } from './modules/ai/ai.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { chatRouter } from './modules/chat/chat.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
+import { newsRouter } from './modules/news/news.routes.js';
 import { predictionsRouter } from './modules/predictions/predictions.routes.js';
 
 export function createApp() {
@@ -25,6 +26,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/news', newsRouter);
   app.use('/api/matches', matchesRouter);
   app.use('/api/matches/:id', predictionsRouter);
   app.use('/api/matches/:id', chatRouter);

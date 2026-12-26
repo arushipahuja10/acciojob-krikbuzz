@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { LogOut, Moon, Sun, User } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Lightbulb, LogOut, Moon, Sun, User, X } from 'lucide-react';
 import { useAuth } from '../../features/auth/AuthContext';
 import { AuthModal } from '../../features/auth/AuthModal';
+import {
+  getNextFactIndex,
+  INDIAN_CRICKET_FACTS,
+} from '../../features/facts/indianCricketFacts';
 import { useTheme } from '../../features/theme/ThemeContext';
 
 interface AppShellProps {
@@ -13,17 +17,33 @@ export function AppShell({ children }: AppShellProps) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [authOpen, setAuthOpen] = useState(false);
+  const [factState, setFactState] = useState<{ index: number; key: number } | null>(null);
+
+  useEffect(() => {
+    if (!factState) return;
+    const timer = window.setTimeout(() => {
+      setFactState(null);
+    }, 20_000);
+    return () => window.clearTimeout(timer);
+  }, [factState]);
+
+  function handleFactMeUp() {
+    setFactState((prev) => ({
+      index: getNextFactIndex(prev?.index ?? null),
+      key: Date.now(),
+    }));
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink-primary flex flex-col">
       {/* Classic Cricbuzz-style authoritative solid top navigation bar */}
       <header className="sticky top-0 z-30 bg-maastricht text-white border-b border-white/10">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 h-14 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 h-14 sm:px-6 gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/logo.png"
               alt="Krikbuzz Live"
-              className="h-9 w-9 rounded-full bg-white p-0.5 object-contain"
+              className="h-9 w-9 rounded-full bg-white p-0.5 object-contain shrink-0"
             />
             <div className="flex items-center gap-2.5">
               <span className="text-lg font-extrabold tracking-tight text-white">
@@ -36,7 +56,18 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Fact button */}
+            <button
+              type="button"
+              onClick={handleFactMeUp}
+              className="inline-flex items-center gap-1.5 rounded-md bg-meat-brown px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-maastricht hover:opacity-90 transition-opacity"
+              title="Show an Indian cricket fact (20s)"
+            >
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Fact</span>
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -83,9 +114,31 @@ export function AppShell({ children }: AppShellProps) {
             )}
           </div>
         </div>
+
+        {/* Indian Cricket Fact Strip (auto-dismisses after 20s) */}
+        {factState !== null && (
+          <div className="bg-moss text-white border-t border-white/10">
+            <div className="mx-auto max-w-[1440px] px-4 py-2 sm:px-6 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="rounded bg-meat-brown px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-maastricht shrink-0">
+                  Fact
+                </span>
+                <p className="leading-snug">{INDIAN_CRICKET_FACTS[factState.index]}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFactState(null)}
+                aria-label="Dismiss cricket fact"
+                className="rounded p-1 text-white/80 hover:text-white hover:bg-white/10 shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-3 py-4 sm:px-6 sm:py-5">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-5">
         {children}
       </main>
 
