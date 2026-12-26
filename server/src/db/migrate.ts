@@ -13,10 +13,13 @@ export async function runMigrations(): Promise<void> {
   const sql = await fs.readFile(schemaPath, 'utf8');
   await pool.query(sql);
 
-  // Seed always-live demo match if not already present
+  // Seed always-live demo match plus concurrent live matches
   await pool.query(
     `INSERT INTO matches (id, title, team_a, team_b, team_a_short, team_b_short, overs_limit, status, current_innings, cycle)
-     VALUES ('demo', 'Royal Challengers vs Mumbai Mavericks — Live T20', 'Royal Challengers', 'Mumbai Mavericks', 'RCB', 'MMV', 20, 'live', 1, 1)
+     VALUES
+       ('demo', 'Royal Challengers vs Mumbai Mavericks — Live T20', 'Royal Challengers', 'Mumbai Mavericks', 'RCB', 'MMV', 20, 'live', 1, 1),
+       ('ind-aus', 'India vs Australia — 2nd T20I', 'India', 'Australia', 'IND', 'AUS', 20, 'live', 1, 1),
+       ('eng-sa', 'England vs South Africa — Super 8', 'England', 'South Africa', 'ENG', 'SA', 20, 'live', 1, 1)
      ON CONFLICT (id) DO NOTHING;`
   );
 }

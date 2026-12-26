@@ -50,7 +50,7 @@ export function FanChatPanel({ matchId, messages }: FanChatPanelProps) {
 
   return (
     <Card className="flex flex-col h-[460px] overflow-hidden">
-      <div className="px-4 py-2.5 bg-inset border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
+      <div className="px-4 py-2.5 bg-[#faf7ee] dark:bg-[#132f3a] border-b border-[var(--border-hairline)] flex items-center justify-between shrink-0">
         <h2 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
           Fan Chat
         </h2>

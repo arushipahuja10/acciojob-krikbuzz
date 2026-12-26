@@ -74,9 +74,32 @@ export function useMatchStream(matchId: string) {
   const replayedThisConnectRef = useRef(0);
   const isReplayingRef = useRef(true);
 
-  // Persist scorecard snapshot for offline PWA use
+  // Reset state cleanly when switching to a different match
+  const prevMatchIdRef = useRef(matchId);
   useEffect(() => {
-    if (!match || balls.length === 0) return;
+    if (prevMatchIdRef.current === matchId) return;
+    prevMatchIdRef.current = matchId;
+
+    const snap = readOfflineSnapshot(matchId);
+    setMatch(snap?.match ?? null);
+    setBalls(snap?.balls ?? []);
+    setLeaderboard([]);
+    setChatMessages([]);
+    setInningsSummaries([]);
+    setError(null);
+    setCaughtUpNotice(null);
+    setPredictionNotice(null);
+    setLoading(!snap);
+    setCachedAt(snap?.savedAt ?? null);
+    lastSeqRef.current = snap?.balls.length
+      ? snap.balls[snap.balls.length - 1].seq
+      : 0;
+  }, [matchId]);
+
+  // Persist scorecard snapshot for offline PWA use (only when match matches matchId)
+  useEffect(() => {
+    if (!match || match.id !== matchId || balls.length === 0) return;
+    if (balls[0]?.matchId && balls[0].matchId !== matchId) return;
     const savedAt = new Date().toISOString();
     try {
       const payload: OfflineSnapshot = {
@@ -138,6 +161,9 @@ export function useMatchStream(matchId: string) {
     }
 
     if (wsRef.current) {
+      wsRef.current.onclose = null;
+      wsRef.current.onerror = null;
+      wsRef.current.onmessage = null;
       wsRef.current.close();
       wsRef.current = null;
     }
@@ -156,11 +182,13 @@ export function useMatchStream(matchId: string) {
     wsRef.current = ws;
 
     ws.onmessage = (evt) => {
+      if (wsRef.current !== ws) return;
       try {
         const event = JSON.parse(evt.data) as WsServerEvent;
 
         if (event.type === 'ball') {
           const { type: _t, ...ball } = event;
+          if (ball.matchId !== matchId) return;
           if (ball.seq <= lastSeqRef.current) return;
           lastSeqRef.current = ball.seq;
           retryAttemptRef.current = 0;
@@ -233,6 +261,7 @@ export function useMatchStream(matchId: string) {
     };
 
     ws.onclose = () => {
+      if (wsRef.current !== ws) return;
       if (simulatedOffline || !navigator.onLine) {
         setConnectionState('offline');
         return;
@@ -244,6 +273,7 @@ export function useMatchStream(matchId: string) {
     };
 
     ws.onerror = () => {
+      if (wsRef.current !== ws) return;
       ws.close();
     };
   }, [fetchMatchMeta, matchId, simulatedOffline]);
@@ -280,8 +310,13 @@ export function useMatchStream(matchId: string) {
     connectWs();
     return () => {
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-      wsRef.current?.close();
-      wsRef.current = null;
+      if (wsRef.current) {
+        wsRef.current.onclose = null;
+        wsRef.current.onerror = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.close();
+        wsRef.current = null;
+      }
     };
   }, [connectWs, simulatedOffline]);
 

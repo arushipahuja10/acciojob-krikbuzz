@@ -85,7 +85,7 @@ export function BallFeed({ balls, loading, error, onRetry }: BallFeedProps) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="px-4 py-2.5 bg-inset border-b border-[var(--border-hairline)] flex items-center justify-between">
+      <div className="px-4 py-2.5 bg-[#f2f6f3] dark:bg-[#0d2e39] border-b border-[var(--border-hairline)] flex items-center justify-between">
         <h2 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
           Commentary
         </h2>

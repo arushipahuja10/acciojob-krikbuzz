@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Lightbulb, LogOut, Moon, Sun, User, X } from 'lucide-react';
+import { ChevronDown, Lightbulb, LogOut, Moon, Sun, User, X } from 'lucide-react';
+import type { InningsScoreboard, Match } from '@krikbuzz/shared';
 import { useAuth } from '../../features/auth/AuthContext';
 import { AuthModal } from '../../features/auth/AuthModal';
 import {
@@ -8,12 +9,22 @@ import {
 } from '../../features/facts/indianCricketFacts';
 import { useTheme } from '../../features/theme/ThemeContext';
 
+export type MatchOption = Match & { scoreboard?: InningsScoreboard };
+
 interface AppShellProps {
   children: ReactNode;
   apiHealthy: boolean | null;
+  matches: MatchOption[];
+  selectedMatchId: string;
+  onSelectMatch: (matchId: string) => void;
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({
+  children,
+  matches,
+  selectedMatchId,
+  onSelectMatch,
+}: AppShellProps) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [authOpen, setAuthOpen] = useState(false);
@@ -49,11 +60,47 @@ export function AppShell({ children }: AppShellProps) {
               <span className="text-lg font-extrabold tracking-tight text-white">
                 krikbuzz
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded bg-paradise px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="hidden xs:inline-flex sm:inline-flex items-center gap-1.5 rounded bg-paradise px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" aria-hidden="true" />
                 Live
               </span>
             </div>
+
+            {/* Live Match Switcher Dropdown */}
+            {matches.length > 0 && (
+              <div className="relative ml-1 sm:ml-3 max-w-[165px] sm:max-w-xs">
+                <label htmlFor="match-switcher" className="sr-only">
+                  Select live match
+                </label>
+                <select
+                  id="match-switcher"
+                  value={selectedMatchId}
+                  onChange={(e) => onSelectMatch(e.target.value)}
+                  className="w-full appearance-none rounded-md bg-white/10 hover:bg-white/15 border border-white/15 pl-2.5 pr-7 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-meat-brown cursor-pointer truncate"
+                >
+                  {matches.map((m) => {
+                    const sb = m.scoreboard;
+                    const scoreLabel = sb
+                      ? ` • ${sb.battingTeam} ${sb.runs}/${sb.wickets} (${sb.overs})`
+                      : '';
+                    return (
+                      <option
+                        key={m.id}
+                        value={m.id}
+                        className="bg-maastricht text-white"
+                      >
+                        {m.teamAShort} vs {m.teamBShort}
+                        {scoreLabel}
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/75"
+                  aria-hidden="true"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

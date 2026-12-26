@@ -28,6 +28,11 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
   const [speakAnswers, setSpeakAnswers] = useState(true);
   const [history, setHistory] = useState<QaItem[]>([]);
 
+  useEffect(() => {
+    setHistory([]);
+    setError(null);
+  }, [matchId]);
+
   const speakText = useCallback(
     (text: string) => {
       if (!speakAnswers || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -105,7 +110,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="px-4 py-2.5 bg-inset border-b border-[var(--border-hairline)] flex items-center justify-between">
+      <div className="px-4 py-2.5 bg-[#faf7ee] dark:bg-[#132f3a] border-b border-[var(--border-hairline)] flex items-center justify-between">
         <h2 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
           Ask Match Stats
         </h2>

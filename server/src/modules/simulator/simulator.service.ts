@@ -55,6 +55,34 @@ const TEAM_B_BOWLERS = [
   'Karn Sharma',
 ];
 
+interface MatchRosters {
+  teamABatters: string[];
+  teamBBatters: string[];
+  teamABowlers: string[];
+  teamBBowlers: string[];
+}
+
+const ROSTERS_BY_MATCH: Record<string, MatchRosters> = {
+  demo: {
+    teamABatters: TEAM_A_BATTERS,
+    teamBBatters: TEAM_B_BATTERS,
+    teamABowlers: TEAM_A_BOWLERS,
+    teamBBowlers: TEAM_B_BOWLERS,
+  },
+  'ind-aus': {
+    teamABatters: ['Abhishek Sharma', 'Sanju Samson', 'Suryakumar Yadav', 'Tilak Varma', 'Hardik Pandya', 'Rinku Singh', 'Axar Patel', 'Washington Sundar', 'Arshdeep Singh', 'Varun Chakravarthy', 'Jasprit Bumrah'],
+    teamBBatters: ['Travis Head', 'Mitchell Marsh', 'Josh Inglis', 'Glenn Maxwell', 'Marcus Stoinis', 'Tim David', 'Matthew Short', 'Pat Cummins', 'Mitchell Starc', 'Adam Zampa', 'Josh Hazlewood'],
+    teamABowlers: ['Jasprit Bumrah', 'Arshdeep Singh', 'Hardik Pandya', 'Axar Patel', 'Varun Chakravarthy', 'Washington Sundar'],
+    teamBBowlers: ['Mitchell Starc', 'Josh Hazlewood', 'Pat Cummins', 'Adam Zampa', 'Marcus Stoinis', 'Glenn Maxwell'],
+  },
+  'eng-sa': {
+    teamABatters: ['Phil Salt', 'Jos Buttler', 'Will Jacks', 'Harry Brook', 'Liam Livingstone', 'Jacob Bethell', 'Sam Curran', 'Jofra Archer', 'Adil Rashid', 'Mark Wood', 'Reece Topley'],
+    teamBBatters: ['Quinton de Kock', 'Reeza Hendricks', 'Aiden Markram', 'Heinrich Klaasen', 'David Miller', 'Tristan Stubbs', 'Marco Jansen', 'Keshav Maharaj', 'Kagiso Rabada', 'Anrich Nortje', 'Tabraiz Shamsi'],
+    teamABowlers: ['Jofra Archer', 'Mark Wood', 'Sam Curran', 'Adil Rashid', 'Reece Topley', 'Liam Livingstone'],
+    teamBBowlers: ['Kagiso Rabada', 'Anrich Nortje', 'Marco Jansen', 'Keshav Maharaj', 'Tabraiz Shamsi', 'Aiden Markram'],
+  },
+};
+
 const WICKET_TYPES: Exclude<WicketType, null>[] = [
   'caught',
   'bowled',
@@ -117,12 +145,14 @@ function sampleRealisticOutcome(): OutcomeSample {
 }
 
 function buildNextBallInput(
+  matchId: string,
   innings: number,
   inningsBalls: Ball[],
   override?: Partial<RecordBallInput>
 ): RecordBallInput {
-  const battingRoster = innings === 1 ? TEAM_A_BATTERS : TEAM_B_BATTERS;
-  const bowlingRoster = innings === 1 ? TEAM_B_BOWLERS : TEAM_A_BOWLERS;
+  const rosters = ROSTERS_BY_MATCH[matchId] ?? ROSTERS_BY_MATCH.demo;
+  const battingRoster = innings === 1 ? rosters.teamABatters : rosters.teamBBatters;
+  const bowlingRoster = innings === 1 ? rosters.teamBBowlers : rosters.teamABowlers;
 
   const legalBalls = inningsBalls.filter((b) => b.legalBall).length;
   const over = Math.floor(legalBalls / 6) + 1;
@@ -185,7 +215,8 @@ function buildNextBallInput(
 class MatchSimulator {
   private timer: NodeJS.Timeout | null = null;
   private locks = new Map<string, Promise<void>>();
-  private resetPending = false;
+  private resetPending = new Set<string>();
+  private tickCount = 0;
 
   private withLock<T>(matchId: string, fn: () => Promise<T>): Promise<T> {
     const prev = this.locks.get(matchId) ?? Promise.resolve();
@@ -219,6 +250,7 @@ class MatchSimulator {
       );
 
       const input = buildNextBallInput(
+        matchId,
         refreshed.match.currentInnings,
         innBalls,
         override
@@ -250,33 +282,40 @@ class MatchSimulator {
     if (this.timer || !env.ENABLE_DEMO_SIMULATOR) return;
 
     this.timer = setInterval(() => {
-      if (this.resetPending) return;
-      this.tickDemo().catch((err) => {
+      this.tickCount += 1;
+      this.tickMatch('demo').catch((err) => {
         console.warn('[simulator] Demo tick error:', err instanceof Error ? err.message : err);
       });
+      if (this.tickCount % 2 === 0) {
+        this.tickMatch('ind-aus').catch(() => undefined);
+      }
+      if (this.tickCount % 2 === 1) {
+        this.tickMatch('eng-sa').catch(() => undefined);
+      }
     }, env.SIMULATOR_INTERVAL_MS);
 
     console.log(
-      `[simulator] Always-live 'demo' loop active (${env.SIMULATOR_INTERVAL_MS}ms interval)`
+      `[simulator] Always-live 'demo' + concurrent matches active (${env.SIMULATOR_INTERVAL_MS}ms interval)`
     );
   }
 
-  private async tickDemo(): Promise<void> {
-    const { match } = await getMatchDetail('demo');
+  private async tickMatch(matchId: string): Promise<void> {
+    if (this.resetPending.has(matchId)) return;
+    const { match } = await getMatchDetail(matchId);
     if (match.status === 'completed') {
-      this.resetPending = true;
+      this.resetPending.add(matchId);
       setTimeout(async () => {
         try {
-          const cycle = await resetMatchCycle('demo');
-          wsHub.broadcastEvent('demo', { type: 'match_reset', matchId: 'demo', cycle });
+          const cycle = await resetMatchCycle(matchId);
+          wsHub.broadcastEvent(matchId, { type: 'match_reset', matchId, cycle });
         } finally {
-          this.resetPending = false;
+          this.resetPending.delete(matchId);
         }
       }, 6000);
       return;
     }
 
-    await this.simulateNextBall('demo');
+    await this.simulateNextBall(matchId);
   }
 
   stop(): void {

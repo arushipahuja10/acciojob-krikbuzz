@@ -68,6 +68,11 @@ export function PredictionsPanel({
   }, [matchId, token]);
 
   useEffect(() => {
+    setFeedback(null);
+    setMyPredictions([]);
+  }, [matchId]);
+
+  useEffect(() => {
     fetchMyPredictions();
   }, [fetchMyPredictions, leaderboard]);
 
@@ -114,7 +119,7 @@ export function PredictionsPanel({
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="px-4 py-2.5 bg-inset border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 bg-[#faf7ee] dark:bg-[#132f3a] border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
               Over {targetOver} Predictor
@@ -213,7 +218,7 @@ export function PredictionsPanel({
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="px-4 py-2.5 bg-inset border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-[#faf7ee] dark:bg-[#132f3a] border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Trophy className="h-3.5 w-3.5 text-meat-brown" aria-hidden="true" />
             <h2 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">

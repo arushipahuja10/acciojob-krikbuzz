@@ -117,9 +117,9 @@ export function ScoreboardCard({
   const batters = [scoreboard.striker, scoreboard.nonStriker].filter(Boolean);
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden border-t-[3px] border-t-moss">
       {/* Editorial Match Header Strip */}
-      <div className="bg-inset px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-[#eaf0ec] dark:bg-[#0e3240] px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-crimson dark:text-paradise shrink-0">
             T20
