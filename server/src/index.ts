@@ -1,0 +1,39 @@
+import http from 'node:http';
+import { createApp } from './app.js';
+import { checkDbHealth, closeDb } from './config/db.js';
+import { env } from './config/env.js';
+import { closeRedis } from './config/redis.js';
+import { runMigrations } from './db/migrate.js';
+
+async function bootstrap() {
+  const dbReady = await checkDbHealth();
+  if (dbReady) {
+    await runMigrations();
+    console.log('[db] Connected and migrations verified.');
+  } else {
+    console.warn('[db] PostgreSQL not reachable at startup; continuing with API shell.');
+  }
+
+  const app = createApp();
+  const server = http.createServer(app);
+
+  server.listen(env.PORT, () => {
+    console.log(`[server] Krikbuzz Live API listening on http://localhost:${env.PORT}`);
+  });
+
+  const shutdown = async (signal: string) => {
+    console.log(`[server] Received ${signal}, shutting down...`);
+    server.close(async () => {
+      await Promise.allSettled([closeDb(), closeRedis()]);
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+bootstrap().catch((err) => {
+  console.error('[server] Fatal startup error:', err);
+  process.exit(1);
+});

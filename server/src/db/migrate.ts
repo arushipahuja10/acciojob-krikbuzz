@@ -1,0 +1,35 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pool, closeDb } from '../config/db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export async function runMigrations(): Promise<void> {
+  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const sql = await fs.readFile(schemaPath, 'utf8');
+  await pool.query(sql);
+
+  // Seed always-live demo match if not already present
+  await pool.query(
+    `INSERT INTO matches (id, title, team_a, team_b, team_a_short, team_b_short, overs_limit, status, current_innings, cycle)
+     VALUES ('demo', 'Royal Challengers vs Mumbai Mavericks — Live T20', 'Royal Challengers', 'Mumbai Mavericks', 'RCB', 'MMV', 20, 'live', 1, 1)
+     ON CONFLICT (id) DO NOTHING;`
+  );
+}
+
+// Allow running directly via `npm run migrate`
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  runMigrations()
+    .then(() => {
+      console.log('[db] Migrations and seed complete.');
+      return closeDb();
+    })
+    .catch((err) => {
+      console.error('[db] Migration failed:', err);
+      process.exit(1);
+    });
+}
