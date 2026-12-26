@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Ball, Match, WsServerEvent } from '@krikbuzz/shared';
+import type { Ball, LeaderboardEntry, Match, WsServerEvent } from '@krikbuzz/shared';
 import { computeClientScoreboard } from './scoreboard';
 
 export type ConnectionState =
@@ -12,11 +12,13 @@ export type ConnectionState =
 export function useMatchStream(matchId: string) {
   const [match, setMatch] = useState<Match | null>(null);
   const [balls, setBalls] = useState<Ball[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [caughtUpNotice, setCaughtUpNotice] = useState<string | null>(null);
+  const [predictionNotice, setPredictionNotice] = useState<string | null>(null);
 
   const lastSeqRef = useRef(0);
   const wsRef = useRef<WebSocket | null>(null);
@@ -26,10 +28,17 @@ export function useMatchStream(matchId: string) {
 
   const fetchMatchMeta = useCallback(async () => {
     try {
-      const res = await fetch(`/api/matches/${matchId}`);
-      if (!res.ok) throw new Error('Unable to load match details');
-      const data = await res.json();
+      const [matchRes, lbRes] = await Promise.all([
+        fetch(`/api/matches/${matchId}`),
+        fetch(`/api/matches/${matchId}/leaderboard`),
+      ]);
+      if (!matchRes.ok) throw new Error('Unable to load match details');
+      const data = await matchRes.json();
       setMatch(data.match);
+      if (lbRes.ok) {
+        const lbData = await lbRes.json();
+        setLeaderboard(lbData.leaderboard ?? []);
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load match');
@@ -93,6 +102,13 @@ export function useMatchStream(matchId: string) {
               b.seq === event.seq ? { ...b, commentary: event.commentary } : b
             )
           );
+        } else if (event.type === 'leaderboard_update') {
+          setLeaderboard(event.leaderboard);
+        } else if (event.type === 'prediction_scored') {
+          setPredictionNotice(
+            `Over ${event.over} scored: ${event.actualRuns} runs (${event.actualBucket})`
+          );
+          window.setTimeout(() => setPredictionNotice(null), 5000);
         } else if (event.type === 'replay_complete') {
           setConnectionState('live');
           if (replayedThisConnectRef.current > 0 && since > 0) {
@@ -104,6 +120,7 @@ export function useMatchStream(matchId: string) {
         } else if (event.type === 'match_reset') {
           lastSeqRef.current = 0;
           setBalls([]);
+          setLeaderboard([]);
           fetchMatchMeta();
         }
       } catch {
@@ -167,11 +184,13 @@ export function useMatchStream(matchId: string) {
     match,
     balls,
     scoreboard,
+    leaderboard,
     loading,
     error,
     connectionState,
     simulatedOffline,
     caughtUpNotice,
+    predictionNotice,
     toggleSimulatedOffline,
     retry,
   };

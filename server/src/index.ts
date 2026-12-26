@@ -4,8 +4,12 @@ import { checkDbHealth, closeDb } from './config/db.js';
 import { env } from './config/env.js';
 import { closeRedis } from './config/redis.js';
 import { runMigrations } from './db/migrate.js';
+import { scoreCompletedOver } from './modules/predictions/predictions.service.js';
 import { wsHub } from './modules/realtime/wsHub.js';
-import { matchSimulator } from './modules/simulator/simulator.service.js';
+import {
+  matchSimulator,
+  registerOnBallHook,
+} from './modules/simulator/simulator.service.js';
 
 async function bootstrap() {
   const dbReady = await checkDbHealth();
@@ -15,6 +19,12 @@ async function bootstrap() {
   } else {
     console.warn('[db] PostgreSQL not reachable at startup; continuing with API shell.');
   }
+
+  registerOnBallHook(async ({ ball, overCompleted, inningsEnded }) => {
+    if (overCompleted || inningsEnded) {
+      await scoreCompletedOver(ball.matchId, ball.innings, ball.over);
+    }
+  });
 
   const app = createApp();
   const server = http.createServer(app);

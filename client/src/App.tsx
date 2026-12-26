@@ -5,6 +5,7 @@ import { Badge } from './components/ui/Badge';
 import { Card } from './components/ui/Card';
 import { useAuth } from './features/auth/AuthContext';
 import { BallFeed } from './features/feed/BallFeed';
+import { PredictionsPanel } from './features/predictions/PredictionsPanel';
 import { ScoreboardCard } from './features/scoreboard/ScoreboardCard';
 import { useMatchStream } from './lib/useMatchStream';
 
@@ -27,11 +28,13 @@ export function App() {
     match,
     balls,
     scoreboard,
+    leaderboard,
     loading,
     error,
     connectionState,
     simulatedOffline,
     caughtUpNotice,
+    predictionNotice,
     toggleSimulatedOffline,
     retry,
   } = useMatchStream('demo');
@@ -152,17 +155,13 @@ export function App() {
             </nav>
 
             {(activeTab === 'predict' || activeTab === 'commentary') && (
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-vanilla">
-                    Over Predictions &amp; Leaderboard
-                  </h2>
-                  <Badge tone="gold">Phase 5</Badge>
-                </div>
-                <p className="text-xs text-vanilla/70 leading-relaxed">
-                  Predict runs (`0-5`, `6-10`, `11+`) for the upcoming over and earn live leaderboard points. Arriving next in Phase 5.
-                </p>
-              </Card>
+              <PredictionsPanel
+                matchId="demo"
+                match={match}
+                balls={balls}
+                leaderboard={leaderboard}
+                predictionNotice={predictionNotice}
+              />
             )}
 
             {activeTab === 'chat' && (

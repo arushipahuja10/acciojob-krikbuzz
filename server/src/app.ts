@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { matchesRouter } from './modules/matches/matches.routes.js';
+import { predictionsRouter } from './modules/predictions/predictions.routes.js';
 
 export function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/matches', matchesRouter);
+  app.use('/api/matches/:id', predictionsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
