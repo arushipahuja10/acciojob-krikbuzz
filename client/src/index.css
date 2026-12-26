@@ -35,6 +35,42 @@
     animation: krikbuzz-flag-wave 2.4s ease-in-out infinite;
     transform-origin: left center;
   }
+
+  .ball-enter {
+    animation: krikbuzz-ball-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .commentary-fade {
+    animation: krikbuzz-commentary-fade 300ms ease-out both;
+  }
+}
+
+@keyframes krikbuzz-ball-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes krikbuzz-commentary-fade {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ball-enter,
+  .commentary-fade,
+  .flag-wave {
+    animation: none !important;
+  }
 }
 
 @keyframes krikbuzz-flag-wave {

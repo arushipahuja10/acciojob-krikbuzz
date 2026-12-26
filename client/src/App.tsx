@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { AppShell, type MatchOption } from './components/layout/AppShell';
 import { AskMatchPanel } from './features/ask/AskMatchPanel';
 import { useAuth } from './features/auth/AuthContext';
@@ -67,8 +68,10 @@ export function App() {
     predictionNotice,
     boundaryBurst,
     victory,
+    audioCommentaryEnabled,
     cachedAt,
     dismissVictory,
+    toggleAudioCommentary,
     toggleSimulatedOffline,
     retry,
   } = useMatchStream(selectedMatchId);
@@ -153,26 +156,55 @@ export function App() {
             <div className="lg:col-span-7 space-y-3">
               <nav
                 aria-label="Match coverage tabs"
-                className="flex border border-[var(--border-hairline)] border-t-[3px] border-t-shamrock bg-[#f4f7f5] dark:bg-[#0d2d38] rounded-lg px-2 shadow-card"
+                className="flex items-center justify-between border border-[var(--border-hairline)] border-t-[3px] border-t-shamrock bg-[#f4f7f5] dark:bg-[#0d2d38] rounded-lg px-2 shadow-card"
               >
-                {MATCH_TABS.map(({ id, label }) => {
-                  const active = matchTab === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setMatchTab(id)}
-                      className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
-                        active
-                          ? 'border-shamrock text-moss dark:text-shamrock'
-                          : 'border-transparent text-ink-muted hover:text-ink-primary'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+                <div className="flex items-center">
+                  {MATCH_TABS.map(({ id, label }) => {
+                    const active = matchTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setMatchTab(id)}
+                        className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                          active
+                            ? 'border-shamrock text-moss dark:text-shamrock'
+                            : 'border-transparent text-ink-muted hover:text-ink-primary'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {'speechSynthesis' in window && (
+                  <button
+                    type="button"
+                    onClick={toggleAudioCommentary}
+                    aria-pressed={audioCommentaryEnabled}
+                    title={
+                      audioCommentaryEnabled
+                        ? 'Mute live commentary audio'
+                        : 'Listen to live commentary audio'
+                    }
+                    className={`mr-1 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
+                      audioCommentaryEnabled
+                        ? 'bg-shamrock text-white'
+                        : 'bg-surface-2 text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {audioCommentaryEnabled ? (
+                      <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {audioCommentaryEnabled ? 'Live Audio On' : 'Audio'}
+                    </span>
+                  </button>
+                )}
               </nav>
 
               {matchTab === 'scorecard' ? (

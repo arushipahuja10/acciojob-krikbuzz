@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AlertCircle, Radio } from 'lucide-react';
 import type { Ball } from '@krikbuzz/shared';
 import { Card } from '../../components/ui/Card';
@@ -55,6 +56,22 @@ function outcomeBadge(ball: Ball): { label: string; classes: string } {
 }
 
 export function BallFeed({ balls, loading, error, onRetry }: BallFeedProps) {
+  const seenSeqsRef = useRef<Set<number>>(new Set());
+  const topSeq = balls.length > 0 ? balls[balls.length - 1].seq : 0;
+
+  useEffect(() => {
+    if (balls.length === 0) {
+      seenSeqsRef.current.clear();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      for (const b of balls) {
+        seenSeqsRef.current.add(b.seq);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [balls, topSeq]);
+
   if (error) {
     return (
       <Card className="p-6 text-center space-y-3">
@@ -104,24 +121,26 @@ export function BallFeed({ balls, loading, error, onRetry }: BallFeedProps) {
         <ul
           aria-live="polite"
           aria-label="Ball by ball commentary"
-          className="divide-y divide-[var(--border-hairline)] max-h-[560px] overflow-y-auto"
+          className="divide-y divide-[var(--border-hairline)] max-h-[560px] overflow-y-auto scroll-smooth"
         >
           {ordered.slice(0, 60).map((ball) => {
             const badge = outcomeBadge(ball);
             const overLabel = `${ball.over - 1}.${ball.ballInOver}`;
+            const isFresh =
+              seenSeqsRef.current.size > 0 && !seenSeqsRef.current.has(ball.seq);
             return (
               <li
                 key={ball.seq}
-                className={`px-4 py-3 flex items-start gap-3.5 ${
-                  ball.isWicket ? 'bg-paradise/[0.06]' : ''
-                }`}
+                className={`px-4 py-3 flex items-start gap-3.5 transition-colors duration-300 ${
+                  isFresh ? 'ball-enter' : ''
+                } ${ball.isWicket ? 'bg-paradise/[0.06]' : ''}`}
               >
                 <div className="flex items-center gap-2.5 shrink-0 pt-0.5">
                   <span className="w-8 font-mono text-xs font-bold text-ink-primary tabular-nums">
                     {overLabel}
                   </span>
                   <span
-                    className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] font-bold tabular-nums ${badge.classes}`}
+                    className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] font-bold tabular-nums transition-transform duration-300 ${badge.classes}`}
                   >
                     {badge.label}
                   </span>
@@ -132,7 +151,12 @@ export function BallFeed({ balls, loading, error, onRetry }: BallFeedProps) {
                     {ball.bowler} to {ball.batsman}
                   </span>
                   <span className="text-ink-muted"> — </span>
-                  <span>{ball.commentary ?? describeBallFallback(ball)}</span>
+                  <span
+                    key={ball.commentary ? 'ai' : 'base'}
+                    className="commentary-fade inline"
+                  >
+                    {ball.commentary ?? describeBallFallback(ball)}
+                  </span>
                 </div>
               </li>
             );

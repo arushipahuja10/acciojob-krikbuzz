@@ -8,6 +8,10 @@ import type {
   WsServerEvent,
 } from '@krikbuzz/shared';
 import type { MatchVictoryResult } from '../features/scoreboard/VictoryOverlay';
+import {
+  speakBallCommentary,
+  stopLiveCommentaryAudio,
+} from './liveCommentaryAudio';
 import { computeClientScoreboard } from './scoreboard';
 import { notifyWicket } from './wicketAlerts';
 
@@ -59,6 +63,7 @@ export function useMatchStream(matchId: string) {
     type: 'four' | 'six';
   } | null>(null);
   const [victory, setVictory] = useState<MatchVictoryResult | null>(null);
+  const [audioCommentaryEnabled, setAudioCommentaryEnabled] = useState(false);
   const [cachedAt, setCachedAt] = useState<string | null>(
     initialSnapshot?.savedAt ?? null
   );
@@ -81,6 +86,10 @@ export function useMatchStream(matchId: string) {
   const replayedThisConnectRef = useRef(0);
   const isReplayingRef = useRef(true);
   const celebratedCycleRef = useRef<number | null>(null);
+  const audioEnabledRef = useRef(audioCommentaryEnabled);
+  audioEnabledRef.current = audioCommentaryEnabled;
+  const spokenSeqRef = useRef<number>(0);
+  const pendingSpeechTimerRef = useRef<Map<number, number>>(new Map());
 
   // Reset state cleanly when switching to a different match
   const prevMatchIdRef = useRef(matchId);
@@ -100,6 +109,12 @@ export function useMatchStream(matchId: string) {
     setBoundaryBurst(null);
     setVictory(null);
     celebratedCycleRef.current = null;
+    spokenSeqRef.current = 0;
+    stopLiveCommentaryAudio();
+    for (const t of pendingSpeechTimerRef.current.values()) {
+      window.clearTimeout(t);
+    }
+    pendingSpeechTimerRef.current.clear();
     setLoading(!snap);
     setCachedAt(snap?.savedAt ?? null);
     lastSeqRef.current = snap?.balls.length
@@ -264,6 +279,18 @@ export function useMatchStream(matchId: string) {
               notifyWicket(ball, nextScoreboard).catch(() => undefined);
             }
 
+            if (audioEnabledRef.current && ball.seq > spokenSeqRef.current) {
+              // Wait briefly for AI commentary event before falling back to natural delivery line
+              const timer = window.setTimeout(() => {
+                pendingSpeechTimerRef.current.delete(ball.seq);
+                if (audioEnabledRef.current && ball.seq > spokenSeqRef.current) {
+                  spokenSeqRef.current = ball.seq;
+                  speakBallCommentary(ball);
+                }
+              }, 900);
+              pendingSpeechTimerRef.current.set(ball.seq, timer);
+            }
+
             const curMatch = matchRef.current;
             if (
               curMatch &&
@@ -326,6 +353,22 @@ export function useMatchStream(matchId: string) {
               b.seq === event.seq ? { ...b, commentary: event.commentary } : b
             )
           );
+          if (
+            !isReplayingRef.current &&
+            audioEnabledRef.current &&
+            event.seq > spokenSeqRef.current
+          ) {
+            const pending = pendingSpeechTimerRef.current.get(event.seq);
+            if (pending) {
+              window.clearTimeout(pending);
+              pendingSpeechTimerRef.current.delete(event.seq);
+            }
+            const targetBall = ballsRef.current.find((b) => b.seq === event.seq);
+            if (targetBall) {
+              spokenSeqRef.current = event.seq;
+              speakBallCommentary(targetBall, event.commentary);
+            }
+          }
         } else if (event.type === 'leaderboard_update') {
           setLeaderboard(event.leaderboard);
         } else if (event.type === 'chat') {
@@ -445,6 +488,27 @@ export function useMatchStream(matchId: string) {
     setVictory(null);
   }, []);
 
+  const toggleAudioCommentary = useCallback(() => {
+    setAudioCommentaryEnabled((prev) => {
+      const next = !prev;
+      if (!next) {
+        stopLiveCommentaryAudio();
+        for (const t of pendingSpeechTimerRef.current.values()) {
+          window.clearTimeout(t);
+        }
+        pendingSpeechTimerRef.current.clear();
+      } else {
+        // Speak the latest delivery immediately so the user hears feedback right away
+        const latest = ballsRef.current[ballsRef.current.length - 1];
+        if (latest) {
+          spokenSeqRef.current = latest.seq;
+          speakBallCommentary(latest);
+        }
+      }
+      return next;
+    });
+  }, []);
+
   return {
     match,
     balls,
@@ -460,8 +524,10 @@ export function useMatchStream(matchId: string) {
     predictionNotice,
     boundaryBurst,
     victory,
+    audioCommentaryEnabled,
     cachedAt,
     dismissVictory,
+    toggleAudioCommentary,
     toggleSimulatedOffline,
     retry,
   };
