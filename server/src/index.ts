@@ -42,6 +42,7 @@ async function bootstrap() {
   const app = createApp();
   const server = http.createServer(app);
   wsHub.attach(server);
+  await wsHub.enableRedisPubSub();
 
   server.listen(env.PORT, () => {
     console.log(`[server] Krikbuzz Live API listening on http://localhost:${env.PORT}`);
@@ -53,7 +54,7 @@ async function bootstrap() {
   const shutdown = async (signal: string) => {
     console.log(`[server] Received ${signal}, shutting down...`);
     matchSimulator.stop();
-    wsHub.close();
+    await wsHub.close();
     server.close(async () => {
       await Promise.allSettled([closeDb(), closeRedis()]);
       process.exit(0);

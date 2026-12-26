@@ -1,3 +1,4 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +7,9 @@ import { pool, closeDb } from '../config/db.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export async function runMigrations(): Promise<void> {
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const localSchema = path.resolve(__dirname, 'schema.sql');
+  const srcSchema = path.resolve(__dirname, '../../src/db/schema.sql');
+  const schemaPath = fsSync.existsSync(localSchema) ? localSchema : srcSchema;
   const sql = await fs.readFile(schemaPath, 'utf8');
   await pool.query(sql);
 

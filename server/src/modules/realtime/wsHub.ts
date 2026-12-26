@@ -1,8 +1,19 @@
+import crypto from 'node:crypto';
 import type { IncomingMessage, Server as HttpServer } from 'node:http';
 import { URL } from 'node:url';
+import type { Redis } from 'ioredis';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball, WsServerEvent } from '@krikbuzz/shared';
+import { createRedisSubscriber, getRedisClient } from '../../config/redis.js';
 import { getBallsSince } from '../matches/matches.service.js';
+
+const WS_CHANNEL = 'krikbuzz:ws:events';
+
+interface RedisBusEnvelope {
+  originId: string;
+  matchId: string;
+  event: WsServerEvent;
+}
 
 interface ClientSession {
   ws: WebSocket;
@@ -17,6 +28,41 @@ class WsHub {
   private wss: WebSocketServer | null = null;
   private clientsByMatch = new Map<string, Set<ClientSession>>();
   private heartbeatTimer: NodeJS.Timeout | null = null;
+  private instanceId = crypto.randomUUID();
+  private pub: Redis | null = null;
+  private sub: Redis | null = null;
+  private redisEnabled = false;
+
+  async enableRedisPubSub(): Promise<boolean> {
+    if (this.redisEnabled) return true;
+    try {
+      const pub = getRedisClient();
+      if (pub.status === 'wait') await pub.connect();
+      const sub = createRedisSubscriber();
+      if (sub.status === 'wait') await sub.connect();
+
+      await sub.subscribe(WS_CHANNEL);
+      sub.on('message', (channel, raw) => {
+        if (channel !== WS_CHANNEL) return;
+        try {
+          const msg = JSON.parse(raw) as RedisBusEnvelope;
+          if (msg.originId === this.instanceId) return;
+          this.dispatchLocal(msg.matchId, msg.event);
+        } catch {
+          // Ignore malformed pubsub payload
+        }
+      });
+
+      this.pub = pub;
+      this.sub = sub;
+      this.redisEnabled = true;
+      console.log(`[ws] Redis Pub/Sub enabled (instance ${this.instanceId.slice(0, 8)})`);
+      return true;
+    } catch {
+      console.warn('[ws] Redis Pub/Sub unavailable; running in single-instance mode.');
+      return false;
+    }
+  }
 
   attach(server: HttpServer): void {
     if (this.wss) return;
@@ -137,11 +183,21 @@ class WsHub {
 
   broadcastBall(ball: Ball): void {
     const event: WsServerEvent = { type: 'ball', ...ball };
-    this.dispatchLocal(ball.matchId, event);
+    this.broadcastEvent(ball.matchId, event);
   }
 
   broadcastEvent(matchId: string, event: WsServerEvent): void {
     this.dispatchLocal(matchId, event);
+    if (this.redisEnabled && this.pub) {
+      const envelope: RedisBusEnvelope = {
+        originId: this.instanceId,
+        matchId,
+        event,
+      };
+      this.pub.publish(WS_CHANNEL, JSON.stringify(envelope)).catch((err) => {
+        console.warn('[ws] Redis publish warning:', err instanceof Error ? err.message : err);
+      });
+    }
   }
 
   dispatchLocal(matchId: string, event: WsServerEvent): void {
@@ -174,11 +230,16 @@ class WsHub {
     return total;
   }
 
-  close(): void {
+  async close(): Promise<void> {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
     }
+    if (this.sub) {
+      await this.sub.quit().catch(() => this.sub?.disconnect());
+      this.sub = null;
+    }
+    this.redisEnabled = false;
     this.wss?.close();
     this.wss = null;
   }
