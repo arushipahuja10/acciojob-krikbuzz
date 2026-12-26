@@ -11,9 +11,8 @@
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   }
 
-  /* Accessible focus ring across keyboard navigation */
   :focus-visible {
-    outline: 2px solid #eab73f;
+    outline: 2px solid #4c9f7a;
     outline-offset: 2px;
   }
 }
@@ -28,7 +27,7 @@
   }
 
   .glass-surface {
-    background: linear-gradient(180deg, rgba(11, 44, 58, 0.96) 0%, rgba(6, 33, 44, 0.98) 100%);
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-hairline);
   }
 }

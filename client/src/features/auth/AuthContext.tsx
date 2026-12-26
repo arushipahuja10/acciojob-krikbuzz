@@ -7,13 +7,16 @@ import {
   type ReactNode,
 } from 'react';
 import type { User } from '@krikbuzz/shared';
+import { isFirebaseClientConfigured, signInWithGooglePopup } from '../../lib/firebase';
 
 interface AuthContextValue {
   user: User | null;
   token: string | null;
   loading: boolean;
+  googleEnabled: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => void;
 }
 
@@ -56,9 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Login failed');
-      }
+      if (!res.ok) throw new Error(data.error ?? 'Login failed');
       persist(data.token, data.user);
     },
     [persist]
@@ -72,13 +73,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password, name }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error ?? 'Signup failed');
-      }
+      if (!res.ok) throw new Error(data.error ?? 'Signup failed');
       persist(data.token, data.user);
     },
     [persist]
   );
+
+  const loginWithGoogle = useCallback(async () => {
+    const idToken = await signInWithGooglePopup();
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? 'Google sign-in failed');
+    persist(data.token, data.user);
+  }, [persist]);
 
   const logout = useCallback(() => {
     setToken(null);
@@ -87,7 +98,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, signup, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        googleEnabled: isFirebaseClientConfigured(),
+        login,
+        signup,
+        loginWithGoogle,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

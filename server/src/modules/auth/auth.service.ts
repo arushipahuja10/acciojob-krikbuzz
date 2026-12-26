@@ -5,6 +5,7 @@ import { pool } from '../../config/db.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import {
+  firebaseLookupIdToken,
   firebaseSignIn,
   firebaseSignUp,
   getFirebaseAdminAuth,
@@ -130,6 +131,59 @@ export async function loginUser(input: {
 
   const user = toPublicUser(row);
   return { token: signLocalToken(user), user };
+}
+
+export async function loginWithGoogleIdToken(
+  idToken: string
+): Promise<{ token: string; user: User }> {
+  let uid: string;
+  let email: string;
+  let displayName: string;
+
+  if (isFirebaseConfigured()) {
+    try {
+      const decoded = await getFirebaseAdminAuth().verifyIdToken(idToken);
+      uid = decoded.uid;
+      email = (decoded.email ?? '').toLowerCase();
+      displayName = decoded.name ?? email.split('@')[0] ?? 'Fan';
+    } catch {
+      throw new AppError(401, 'Invalid Google Firebase token', 'UNAUTHORIZED');
+    }
+  } else if (env.FIREBASE_API_KEY) {
+    try {
+      const fbUser = await firebaseLookupIdToken(idToken);
+      uid = fbUser.localId;
+      email = fbUser.email.toLowerCase();
+      displayName = fbUser.displayName ?? email.split('@')[0] ?? 'Fan';
+    } catch {
+      throw new AppError(401, 'Invalid Google Firebase token', 'UNAUTHORIZED');
+    }
+  } else {
+    throw new AppError(
+      503,
+      'Firebase server configuration missing for Google sign-in',
+      'FIREBASE_NOT_CONFIGURED'
+    );
+  }
+
+  if (!email) {
+    throw new AppError(400, 'Google account did not provide an email');
+  }
+
+  const role = resolveRoleForEmail(email);
+  const { rows } = await pool.query<DbUserRow>(
+    `INSERT INTO users (firebase_uid, email, name, role)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (email) DO UPDATE
+       SET firebase_uid = COALESCE(users.firebase_uid, EXCLUDED.firebase_uid),
+           name = COALESCE(NULLIF(EXCLUDED.name, ''), users.name)
+     RETURNING id, firebase_uid, email, name, password_hash, role`,
+    [uid, email, displayName, role]
+  );
+
+  const user = toPublicUser(rows[0]);
+  const token = isFirebaseConfigured() ? idToken : signLocalToken(user);
+  return { token, user };
 }
 
 export async function verifyBearerToken(token: string): Promise<User> {

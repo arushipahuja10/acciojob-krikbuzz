@@ -67,6 +67,29 @@ export async function firebaseSignUp(
   return data;
 }
 
+export async function firebaseLookupIdToken(idToken: string): Promise<{
+  localId: string;
+  email: string;
+  displayName?: string;
+}> {
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    }
+  );
+  const data = (await res.json()) as {
+    users?: Array<{ localId: string; email: string; displayName?: string }>;
+    error?: { message?: string };
+  };
+  if (!res.ok || !data.users?.[0]) {
+    throw new Error(data.error?.message ?? 'INVALID_FIREBASE_ID_TOKEN');
+  }
+  return data.users[0];
+}
+
 export async function firebaseSignIn(
   email: string,
   password: string

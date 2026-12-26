@@ -1,6 +1,5 @@
 import { Play, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { Ball, InningsScoreboard, Match } from '@krikbuzz/shared';
-import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { Skeleton } from '../../components/ui/Skeleton';
 import type { ConnectionState } from '../../lib/useMatchStream';
@@ -21,44 +20,35 @@ interface ScoreboardCardProps {
 
 function getBallPillStyle(ball: Ball): { label: string; classes: string } {
   if (ball.isWicket) {
-    return {
-      label: 'W',
-      classes: 'bg-paradise text-ivory border-paradise shadow-sm font-bold',
-    };
+    return { label: 'W', classes: 'bg-paradise text-white font-bold' };
   }
   if (ball.extrasType === 'wide') {
     return {
-      label: ball.totalBallRuns > 1 ? `${ball.totalBallRuns}Wd` : 'Wd',
-      classes: 'bg-slate-teal/80 text-vanilla border-vanilla/25 text-[10px]',
+      label: ball.totalBallRuns > 1 ? `${ball.totalBallRuns}wd` : 'wd',
+      classes: 'bg-surface-2 text-ink-secondary text-[10px] font-semibold',
     };
   }
   if (ball.extrasType === 'no_ball') {
     return {
-      label: `${ball.totalBallRuns}Nb`,
-      classes: 'bg-slate-teal/80 text-vanilla border-vanilla/25 text-[10px]',
+      label: `${ball.totalBallRuns}nb`,
+      classes: 'bg-surface-2 text-ink-secondary text-[10px] font-semibold',
     };
   }
   if (ball.runsOffBat === 6) {
-    return {
-      label: '6',
-      classes: 'bg-meat-brown text-maastricht border-meat-brown font-extrabold shadow-glow',
-    };
+    return { label: '6', classes: 'bg-meat-brown text-maastricht font-extrabold' };
   }
   if (ball.runsOffBat === 4) {
-    return {
-      label: '4',
-      classes: 'bg-meat-brown/20 text-meat-brown border-meat-brown/50 font-bold',
-    };
+    return { label: '4', classes: 'bg-shamrock text-white font-bold' };
   }
   if (ball.totalBallRuns === 0) {
     return {
-      label: '·',
-      classes: 'bg-maastricht/80 text-vanilla/50 border-vanilla/15',
+      label: '•',
+      classes: 'bg-inset text-ink-muted hairline-border',
     };
   }
   return {
     label: String(ball.totalBallRuns),
-    classes: 'bg-harbor text-ivory border-vanilla/25 font-semibold',
+    classes: 'bg-surface-2 text-ink-primary font-semibold',
   };
 }
 
@@ -77,62 +67,68 @@ export function ScoreboardCard({
 }: ScoreboardCardProps) {
   if (loading && !match) {
     return (
-      <Card className="p-6 space-y-4">
+      <Card className="p-5 space-y-4">
         <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-12 w-56" />
-        <div className="grid grid-cols-3 gap-3">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-        </div>
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-24 w-full" />
       </Card>
     );
   }
 
-  const connectionBadge = (() => {
+  const statusText = (() => {
     switch (connectionState) {
       case 'live':
-        return { tone: 'shamrock' as const, label: 'WS Live' };
+        return { dot: 'bg-shamrock', label: 'Live' };
       case 'replaying':
-        return { tone: 'gold' as const, label: 'Catching Up' };
+        return { dot: 'bg-meat-brown', label: 'Syncing' };
       case 'reconnecting':
-        return { tone: 'gold' as const, label: 'Reconnecting' };
+        return { dot: 'bg-meat-brown', label: 'Reconnecting' };
       case 'offline':
-        return { tone: 'alert' as const, label: 'Offline' };
+        return { dot: 'bg-paradise', label: 'Offline' };
       default:
-        return { tone: 'muted' as const, label: 'Connecting' };
+        return { dot: 'bg-ink-muted', label: 'Connecting' };
     }
   })();
 
   const isWicketFlash = Boolean(lastBall?.isWicket);
-  const isBoundaryFlash = !isWicketFlash && (lastBall?.runsOffBat === 4 || lastBall?.runsOffBat === 6);
-
+  const isBoundaryFlash =
+    !isWicketFlash && (lastBall?.runsOffBat === 4 || lastBall?.runsOffBat === 6);
   const runsNeeded =
     scoreboard.target !== undefined ? Math.max(0, scoreboard.target - scoreboard.runs) : null;
 
+  const batters = [scoreboard.striker, scoreboard.nonStriker].filter(Boolean);
+
   return (
     <Card className="overflow-hidden">
-      {/* Top Meta Bar */}
-      <div className="bg-gradient-to-r from-moss/40 via-harbor to-harbor px-4 py-3 border-b border-vanilla/10 flex flex-wrap items-center justify-between gap-2">
+      {/* Editorial Match Header Strip */}
+      <div className="bg-inset px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Badge tone="moss">{match?.id === 'demo' ? 'Live Demo' : 'Match'}</Badge>
-          <h1 className="truncate text-xs sm:text-sm font-semibold text-vanilla/90">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-crimson dark:text-paradise shrink-0">
+            T20
+          </span>
+          <span className="text-ink-muted" aria-hidden="true">•</span>
+          <h1 className="truncate text-xs sm:text-sm font-bold text-ink-primary">
             {match?.title ?? 'Royal Challengers vs Mumbai Mavericks'}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 text-[11px]">
           {caughtUpNotice && (
-            <Badge tone="shamrock" className="animate-pulse">
+            <span className="rounded bg-shamrock/15 px-2 py-0.5 font-semibold text-moss dark:text-shamrock">
               {caughtUpNotice}
-            </Badge>
+            </span>
           )}
-          <Badge tone={connectionBadge.tone}>{connectionBadge.label}</Badge>
+
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted">
+            <span className={`h-2 w-2 rounded-full ${statusText.dot}`} aria-hidden="true" />
+            {statusText.label}
+          </span>
+
           <button
             type="button"
             onClick={onToggleOffline}
-            title="Toggle network drop to test lossless replay"
-            className="inline-flex items-center gap-1 rounded-lg border border-vanilla/15 bg-maastricht/70 px-2 py-1 text-[11px] font-medium text-vanilla/80 hover:border-meat-brown/40 hover:text-ivory transition-colors"
+            title="Test disconnect & lossless replay"
+            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-ink-secondary bg-surface-2 hover:opacity-85 transition-opacity"
           >
             {simulatedOffline ? (
               <>
@@ -142,7 +138,7 @@ export function ScoreboardCard({
             ) : (
               <>
                 <WifiOff className="h-3 w-3 text-paradise" aria-hidden="true" />
-                <span className="hidden sm:inline">Drop Net</span>
+                <span className="hidden sm:inline">Test Offline</span>
               </>
             )}
           </button>
@@ -152,7 +148,7 @@ export function ScoreboardCard({
               type="button"
               onClick={onAdminSimulate}
               disabled={simulatingBall}
-              className="inline-flex items-center gap-1 rounded-lg bg-meat-brown px-2.5 py-1 text-[11px] font-bold text-maastricht hover:bg-meat-brown/90 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded bg-moss px-2.5 py-1 text-[11px] font-bold text-white hover:bg-shamrock disabled:opacity-50 transition-colors"
             >
               {simulatingBall ? (
                 <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -165,170 +161,177 @@ export function ScoreboardCard({
         </div>
       </div>
 
-      {/* Main Scoreboard */}
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      {/* Primary Score Section */}
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-extrabold tracking-tight text-white ${
+                scoreboard.innings === 1 ? 'bg-crimson' : 'bg-maastricht ring-1 ring-meat-brown'
+              }`}
+            >
+              {scoreboard.battingTeam}
+            </div>
+
+            <div>
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums text-ink-primary">
+                  {scoreboard.runs}/{scoreboard.wickets}
+                </span>
+                <span className="font-mono text-sm sm:text-base font-semibold text-ink-muted tabular-nums">
+                  ({scoreboard.overs} ov)
+                </span>
+              </div>
+
+              <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                <span className="font-mono tabular-nums">
+                  CRR: <strong className="text-ink-primary">{scoreboard.runRate.toFixed(2)}</strong>
+                </span>
+                <span>Innings {scoreboard.innings} of 2</span>
+                {scoreboard.target !== undefined && runsNeeded !== null && (
+                  <span className="font-semibold text-crimson dark:text-meat-brown">
+                    Target {scoreboard.target} • Need {runsNeeded}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Live Event Pill */}
           <div>
-            <div className="flex items-center gap-2">
-              <p className="text-xs uppercase tracking-widest text-vanilla/70 font-semibold">
-                {scoreboard.battingTeam} • Innings {scoreboard.innings}
-              </p>
-              {isWicketFlash && (
-                <span
-                  role="status"
-                  aria-live="assertive"
-                  className="rounded-md bg-paradise px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-ivory animate-bounce"
-                >
-                  Wicket!
-                </span>
-              )}
-              {isBoundaryFlash && (
-                <span
-                  role="status"
-                  aria-live="polite"
-                  className="rounded-md bg-meat-brown px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-maastricht"
-                >
-                  {lastBall?.runsOffBat === 6 ? 'Maximum 6!' : 'Four!'}
-                </span>
-              )}
-            </div>
+            {isWicketFlash && (
+              <span
+                role="status"
+                aria-live="assertive"
+                className="inline-block rounded bg-paradise px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white"
+              >
+                Wicket!
+              </span>
+            )}
+            {isBoundaryFlash && (
+              <span
+                role="status"
+                aria-live="polite"
+                className={`inline-block rounded px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${
+                  lastBall?.runsOffBat === 6
+                    ? 'bg-meat-brown text-maastricht'
+                    : 'bg-shamrock text-white'
+                }`}
+              >
+                {lastBall?.runsOffBat === 6 ? 'Six!' : 'Four!'}
+              </span>
+            )}
+          </div>
+        </div>
 
-            <div className="mt-1.5 flex items-baseline gap-3">
-              <span className="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums text-ivory">
-                {scoreboard.runs}/{scoreboard.wickets}
-              </span>
-              <span className="font-mono text-base sm:text-lg text-meat-brown tabular-nums font-semibold">
-                ({scoreboard.overs} ov)
-              </span>
-            </div>
+        {/* Cricbuzz-style Batter & Bowler Tables */}
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-3 pt-4 border-t border-[var(--border-hairline)]">
+          {/* Batters Table */}
+          <div className="md:col-span-7 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[11px] text-ink-muted border-b border-[var(--border-hairline)]">
+                  <th className="pb-1.5 font-semibold">Batter</th>
+                  <th className="pb-1.5 text-right font-semibold">R</th>
+                  <th className="pb-1.5 text-right font-semibold">B</th>
+                  <th className="pb-1.5 text-right font-semibold">4s</th>
+                  <th className="pb-1.5 text-right font-semibold">6s</th>
+                  <th className="pb-1.5 text-right font-semibold">SR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
+                {batters.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-2 text-ink-muted">
+                      Waiting for opening pair...
+                    </td>
+                  </tr>
+                ) : (
+                  batters.map((bat, idx) => (
+                    <tr key={bat!.name}>
+                      <td className="py-1.5 font-semibold text-ink-primary">
+                        {bat!.name}
+                        {idx === 0 && <span className="text-crimson dark:text-meat-brown ml-0.5">*</span>}
+                      </td>
+                      <td className="py-1.5 text-right font-bold text-ink-primary">
+                        {bat!.runs}
+                      </td>
+                      <td className="py-1.5 text-right text-ink-muted">{bat!.balls}</td>
+                      <td className="py-1.5 text-right text-ink-muted">{bat!.fours}</td>
+                      <td className="py-1.5 text-right text-ink-muted">{bat!.sixes}</td>
+                      <td className="py-1.5 text-right font-mono text-ink-muted">
+                        {bat!.strikeRate.toFixed(1)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="rounded-xl bg-maastricht/75 border border-vanilla/10 px-3 py-2">
-              <span className="block text-[10px] uppercase tracking-wider text-vanilla/65">
-                Run Rate
-              </span>
-              <span className="font-mono text-sm font-bold text-shamrock tabular-nums">
-                {scoreboard.runRate.toFixed(2)}
-              </span>
-            </div>
+          {/* Bowler Table */}
+          <div className="md:col-span-5 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[11px] text-ink-muted border-b border-[var(--border-hairline)]">
+                  <th className="pb-1.5 font-semibold">Bowler</th>
+                  <th className="pb-1.5 text-right font-semibold">O</th>
+                  <th className="pb-1.5 text-right font-semibold">R</th>
+                  <th className="pb-1.5 text-right font-semibold">W</th>
+                  <th className="pb-1.5 text-right font-semibold">ECO</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {!scoreboard.currentBowler ? (
+                  <tr>
+                    <td colSpan={5} className="py-2 text-ink-muted">
+                      Waiting for bowler...
+                    </td>
+                  </tr>
+                ) : (
+                  <tr>
+                    <td className="py-1.5 font-semibold text-ink-primary">
+                      {scoreboard.currentBowler.name}
+                    </td>
+                    <td className="py-1.5 text-right font-mono text-ink-muted">
+                      {scoreboard.currentBowler.overs}
+                    </td>
+                    <td className="py-1.5 text-right text-ink-muted">
+                      {scoreboard.currentBowler.runsConceded}
+                    </td>
+                    <td className="py-1.5 text-right font-bold text-ink-primary">
+                      {scoreboard.currentBowler.wickets}
+                    </td>
+                    <td className="py-1.5 text-right font-mono text-ink-muted">
+                      {scoreboard.currentBowler.economy.toFixed(2)}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
 
-            {scoreboard.target !== undefined && runsNeeded !== null ? (
-              <div className="rounded-xl bg-maastricht/75 border border-meat-brown/25 px-3 py-2">
-                <span className="block text-[10px] uppercase tracking-wider text-vanilla/65">
-                  Target {scoreboard.target}
-                </span>
-                <span className="font-mono text-sm font-bold text-meat-brown tabular-nums">
-                  Need {runsNeeded}
-                </span>
-              </div>
+        {/* Recent / This Over Bar */}
+        <div className="mt-3 pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-ink-muted">This over:</span>
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Deliveries in current over">
+            {scoreboard.currentOverBalls.length === 0 ? (
+              <span className="text-xs text-ink-muted">New over starting...</span>
             ) : (
-              <div className="rounded-xl bg-maastricht/75 border border-vanilla/10 px-3 py-2">
-                <span className="block text-[10px] uppercase tracking-wider text-vanilla/65">
-                  Overs Limit
-                </span>
-                <span className="font-mono text-sm font-bold text-ivory tabular-nums">
-                  {match?.oversLimit ?? 20} ov
-                </span>
-              </div>
+              scoreboard.currentOverBalls.map((b) => {
+                const pill = getBallPillStyle(b);
+                return (
+                  <span
+                    key={b.seq}
+                    className={`flex h-6 min-w-6 px-1.5 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${pill.classes}`}
+                  >
+                    {pill.label}
+                  </span>
+                );
+              })
             )}
           </div>
-        </div>
-
-        {/* Batters & Bowler Strip */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div className="rounded-xl bg-maastricht/65 border border-vanilla/10 px-3.5 py-2.5 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-shamrock font-semibold">
-                Striker *
-              </span>
-              <p className="text-xs sm:text-sm font-semibold text-ivory truncate">
-                {scoreboard.striker?.name ?? 'Waiting...'}
-              </p>
-            </div>
-            {scoreboard.striker && (
-              <div className="text-right font-mono tabular-nums">
-                <span className="text-sm font-bold text-ivory">
-                  {scoreboard.striker.runs}
-                </span>
-                <span className="text-xs text-vanilla/65">
-                  ({scoreboard.striker.balls})
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-xl bg-maastricht/65 border border-vanilla/10 px-3.5 py-2.5 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-vanilla/60 font-semibold">
-                Non-Striker
-              </span>
-              <p className="text-xs sm:text-sm font-semibold text-ivory/90 truncate">
-                {scoreboard.nonStriker?.name ?? 'Waiting...'}
-              </p>
-            </div>
-            {scoreboard.nonStriker && (
-              <div className="text-right font-mono tabular-nums">
-                <span className="text-sm font-bold text-ivory/90">
-                  {scoreboard.nonStriker.runs}
-                </span>
-                <span className="text-xs text-vanilla/65">
-                  ({scoreboard.nonStriker.balls})
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-xl bg-maastricht/65 border border-vanilla/10 px-3.5 py-2.5 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] uppercase tracking-wider text-meat-brown/85 font-semibold">
-                Bowler
-              </span>
-              <p className="text-xs sm:text-sm font-semibold text-ivory truncate">
-                {scoreboard.currentBowler?.name ?? 'Waiting...'}
-              </p>
-            </div>
-            {scoreboard.currentBowler && (
-              <div className="text-right font-mono tabular-nums">
-                <span className="text-sm font-bold text-ivory">
-                  {scoreboard.currentBowler.wickets}-{scoreboard.currentBowler.runsConceded}
-                </span>
-                <span className="block text-[10px] text-vanilla/65">
-                  {scoreboard.currentBowler.overs} ov
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* This Over Strip */}
-        <div className="mt-4 pt-4 border-t border-vanilla/10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-medium text-vanilla/70">This over:</span>
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="Deliveries in current over">
-              {scoreboard.currentOverBalls.length === 0 ? (
-                <span className="text-xs text-vanilla/45">New over starting...</span>
-              ) : (
-                scoreboard.currentOverBalls.map((b) => {
-                  const pill = getBallPillStyle(b);
-                  return (
-                    <span
-                      key={b.seq}
-                      className={`flex h-7 min-w-7 px-1.5 items-center justify-center rounded-full border font-mono text-xs tabular-nums transition-transform ${pill.classes}`}
-                    >
-                      {pill.label}
-                    </span>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {lastBall && (
-            <span className="font-mono text-[11px] text-vanilla/55 tabular-nums">
-              seq #{lastBall.seq}
-            </span>
-          )}
         </div>
       </div>
     </Card>

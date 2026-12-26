@@ -7,7 +7,7 @@ interface CardProps {
 
 export function Card({ children, className = '' }: CardProps) {
   return (
-    <section className={`glass-surface rounded-2xl shadow-card ${className}`}>
+    <section className={`glass-surface rounded-lg shadow-card ${className}`}>
       {children}
     </section>
   );

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, MessageSquare, Sparkles, Trophy } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
 import { AskMatchPanel } from './features/ask/AskMatchPanel';
 import { useAuth } from './features/auth/AuthContext';
@@ -7,22 +6,29 @@ import { FanChatPanel } from './features/chat/FanChatPanel';
 import { BallFeed } from './features/feed/BallFeed';
 import { InningsSummaryBanner } from './features/feed/InningsSummaryBanner';
 import { PredictionsPanel } from './features/predictions/PredictionsPanel';
+import { FullScorecard } from './features/scoreboard/FullScorecard';
 import { ScoreboardCard } from './features/scoreboard/ScoreboardCard';
 import { useMatchStream } from './lib/useMatchStream';
 
-type NavTab = 'commentary' | 'predict' | 'chat' | 'ask';
+type MatchTab = 'commentary' | 'scorecard';
+type EngageTab = 'predict' | 'chat' | 'ask';
 
-const TABS: { id: NavTab; label: string; icon: typeof Activity }[] = [
-  { id: 'commentary', label: 'Ball Feed', icon: Activity },
-  { id: 'predict', label: 'Predict & Rank', icon: Trophy },
-  { id: 'chat', label: 'Fan Chat', icon: MessageSquare },
-  { id: 'ask', label: 'Ask Match', icon: Sparkles },
+const MATCH_TABS: { id: MatchTab; label: string }[] = [
+  { id: 'commentary', label: 'Commentary' },
+  { id: 'scorecard', label: 'Scorecard' },
+];
+
+const ENGAGE_TABS: { id: EngageTab; label: string }[] = [
+  { id: 'predict', label: 'Predictions' },
+  { id: 'chat', label: 'Fan Chat' },
+  { id: 'ask', label: 'Ask Stats' },
 ];
 
 export function App() {
   const { user, token } = useAuth();
   const [apiHealthy, setApiHealthy] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>('commentary');
+  const [matchTab, setMatchTab] = useState<MatchTab>('commentary');
+  const [engageTab, setEngageTab] = useState<EngageTab>('predict');
   const [simulatingBall, setSimulatingBall] = useState(false);
 
   const {
@@ -93,72 +99,75 @@ export function App() {
           simulatingBall={simulatingBall}
         />
 
-        {/* Mobile-first segmented tabs */}
-        <nav
-          aria-label="Match Centre sections"
-          className="grid grid-cols-4 gap-1.5 rounded-2xl bg-harbor p-1.5 border border-vanilla/10 lg:hidden"
-        >
-          {TABS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setActiveTab(id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-colors ${
-                  active
-                    ? 'bg-slate-teal text-meat-brown border border-meat-brown/30 shadow-sm'
-                    : 'text-vanilla/75 hover:text-ivory hover:bg-slate-teal/40'
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Desktop 2-column split / Mobile single-tab view */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className={`lg:col-span-7 space-y-4 ${activeTab === 'commentary' ? 'block' : 'hidden lg:block'}`}>
-            <InningsSummaryBanner summaries={inningsSummaries} />
-            <BallFeed
-              balls={balls}
-              loading={loading}
-              error={error}
-              onRetry={retry}
-            />
-          </div>
-
-          <div className={`lg:col-span-5 space-y-4 ${activeTab === 'commentary' ? 'hidden lg:block' : 'block'}`}>
-            {/* Desktop rail tabs */}
+          {/* Box 1: Match Coverage (Commentary & Scorecard) */}
+          <div className="lg:col-span-7 space-y-3">
             <nav
-              aria-label="Interactive match tools"
-              className="hidden lg:grid grid-cols-3 gap-1.5 rounded-2xl bg-harbor p-1.5 border border-vanilla/10"
+              aria-label="Match coverage tabs"
+              className="flex border-b border-[var(--border-hairline)] bg-surface rounded-t-lg px-2 shadow-card"
             >
-              {TABS.filter((t) => t.id !== 'commentary').map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id || (activeTab === 'commentary' && id === 'predict');
+              {MATCH_TABS.map(({ id, label }) => {
+                const active = matchTab === id;
                 return (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setActiveTab(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
+                    onClick={() => setMatchTab(id)}
+                    className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
                       active
-                        ? 'bg-slate-teal text-meat-brown border border-meat-brown/30 shadow-sm'
-                        : 'text-vanilla/75 hover:text-ivory hover:bg-slate-teal/40'
+                        ? 'border-shamrock text-moss dark:text-shamrock'
+                        : 'border-transparent text-ink-muted hover:text-ink-primary'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{label}</span>
+                    {label}
                   </button>
                 );
               })}
             </nav>
 
-            {(activeTab === 'predict' || activeTab === 'commentary') && (
+            {matchTab === 'scorecard' ? (
+              <FullScorecard match={match} balls={balls} />
+            ) : (
+              <div className="space-y-3">
+                <InningsSummaryBanner summaries={inningsSummaries} />
+                <BallFeed
+                  balls={balls}
+                  loading={loading}
+                  error={error}
+                  onRetry={retry}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Box 2: Fan Engagement (Predictions, Fan Chat & Ask Stats) */}
+          <div className="lg:col-span-5 space-y-3">
+            <nav
+              aria-label="Fan interaction tabs"
+              className="flex border-b border-[var(--border-hairline)] bg-surface rounded-t-lg px-2 shadow-card"
+            >
+              {ENGAGE_TABS.map(({ id, label }) => {
+                const active = engageTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setEngageTab(id)}
+                    className={`flex-1 whitespace-nowrap px-3 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                      active
+                        ? 'border-shamrock text-moss dark:text-shamrock'
+                        : 'border-transparent text-ink-muted hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {engageTab === 'predict' && (
               <PredictionsPanel
                 matchId="demo"
                 match={match}
@@ -167,12 +176,10 @@ export function App() {
                 predictionNotice={predictionNotice}
               />
             )}
-
-            {activeTab === 'chat' && (
+            {engageTab === 'chat' && (
               <FanChatPanel matchId="demo" messages={chatMessages} />
             )}
-
-            {activeTab === 'ask' && <AskMatchPanel matchId="demo" />}
+            {engageTab === 'ask' && <AskMatchPanel matchId="demo" />}
           </div>
         </div>
       </div>

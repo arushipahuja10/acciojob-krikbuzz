@@ -6,7 +6,7 @@ export function Skeleton({ className = 'h-4 w-full' }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-lg bg-slate-teal/60 ${className}`}
+      className={`animate-pulse rounded-lg bg-surface-2 ${className}`}
     />
   );
 }
