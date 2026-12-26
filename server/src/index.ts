@@ -4,6 +4,8 @@ import { checkDbHealth, closeDb } from './config/db.js';
 import { env } from './config/env.js';
 import { closeRedis } from './config/redis.js';
 import { runMigrations } from './db/migrate.js';
+import { wsHub } from './modules/realtime/wsHub.js';
+import { matchSimulator } from './modules/simulator/simulator.service.js';
 
 async function bootstrap() {
   const dbReady = await checkDbHealth();
@@ -16,13 +18,19 @@ async function bootstrap() {
 
   const app = createApp();
   const server = http.createServer(app);
+  wsHub.attach(server);
 
   server.listen(env.PORT, () => {
     console.log(`[server] Krikbuzz Live API listening on http://localhost:${env.PORT}`);
+    if (dbReady) {
+      matchSimulator.startDemoLoop();
+    }
   });
 
   const shutdown = async (signal: string) => {
     console.log(`[server] Received ${signal}, shutting down...`);
+    matchSimulator.stop();
+    wsHub.close();
     server.close(async () => {
       await Promise.allSettled([closeDb(), closeRedis()]);
       process.exit(0);

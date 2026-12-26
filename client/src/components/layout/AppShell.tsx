@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Radio, UserCircle2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { LogOut, Radio, UserCircle2 } from 'lucide-react';
+import { useAuth } from '../../features/auth/AuthContext';
+import { AuthModal } from '../../features/auth/AuthModal';
 import { Badge } from '../ui/Badge';
 
 interface AppShellProps {
@@ -8,6 +10,9 @@ interface AppShellProps {
 }
 
 export function AppShell({ children, apiHealthy }: AppShellProps) {
+  const { user, logout } = useAuth();
+  const [authOpen, setAuthOpen] = useState(false);
+
   return (
     <div className="min-h-screen bg-maastricht text-ivory flex flex-col">
       {/* Subtle top stadium ambient glow */}
@@ -41,15 +46,35 @@ export function AppShell({ children, apiHealthy }: AppShellProps) {
             <Badge tone={apiHealthy ? 'shamrock' : apiHealthy === false ? 'alert' : 'muted'}>
               {apiHealthy === null ? 'API Checking' : apiHealthy ? 'API Online' : 'API Offline'}
             </Badge>
-            <button
-              type="button"
-              disabled
-              title="Auth arrives in Phase 2"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-vanilla/15 bg-harbor px-3 py-1.5 text-xs font-medium text-vanilla/80 opacity-80 cursor-not-allowed"
-            >
-              <UserCircle2 className="h-4 w-4 text-meat-brown" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign in</span>
-            </button>
+
+            {user ? (
+              <div className="flex items-center gap-2">
+                <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-vanilla/15 bg-harbor px-3 py-1.5 text-xs">
+                  <span className="font-semibold text-ivory">{user.name}</span>
+                  <Badge tone={user.role === 'admin' ? 'gold' : 'moss'}>
+                    {user.role}
+                  </Badge>
+                </div>
+                <button
+                  type="button"
+                  onClick={logout}
+                  aria-label="Log out"
+                  className="inline-flex items-center gap-1 rounded-xl border border-vanilla/15 bg-harbor px-2.5 py-1.5 text-xs font-medium text-vanilla/85 hover:bg-slate-teal hover:text-ivory transition-colors"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-meat-brown/35 bg-harbor px-3 py-1.5 text-xs font-semibold text-meat-brown hover:bg-slate-teal transition-colors"
+              >
+                <UserCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Sign in</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -57,6 +82,8 @@ export function AppShell({ children, apiHealthy }: AppShellProps) {
       <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6">
         {children}
       </main>
+
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }
