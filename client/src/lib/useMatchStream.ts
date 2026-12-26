@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Ball, LeaderboardEntry, Match, WsServerEvent } from '@krikbuzz/shared';
+import type {
+  Ball,
+  ChatMessage,
+  LeaderboardEntry,
+  Match,
+  WsServerEvent,
+} from '@krikbuzz/shared';
 import { computeClientScoreboard } from './scoreboard';
 
 export type ConnectionState =
@@ -13,6 +19,7 @@ export function useMatchStream(matchId: string) {
   const [match, setMatch] = useState<Match | null>(null);
   const [balls, setBalls] = useState<Ball[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
@@ -28,9 +35,10 @@ export function useMatchStream(matchId: string) {
 
   const fetchMatchMeta = useCallback(async () => {
     try {
-      const [matchRes, lbRes] = await Promise.all([
+      const [matchRes, lbRes, chatRes] = await Promise.all([
         fetch(`/api/matches/${matchId}`),
         fetch(`/api/matches/${matchId}/leaderboard`),
+        fetch(`/api/matches/${matchId}/chat`),
       ]);
       if (!matchRes.ok) throw new Error('Unable to load match details');
       const data = await matchRes.json();
@@ -38,6 +46,10 @@ export function useMatchStream(matchId: string) {
       if (lbRes.ok) {
         const lbData = await lbRes.json();
         setLeaderboard(lbData.leaderboard ?? []);
+      }
+      if (chatRes.ok) {
+        const chatData = await chatRes.json();
+        setChatMessages(chatData.messages ?? []);
       }
       setError(null);
     } catch (err) {
@@ -104,6 +116,11 @@ export function useMatchStream(matchId: string) {
           );
         } else if (event.type === 'leaderboard_update') {
           setLeaderboard(event.leaderboard);
+        } else if (event.type === 'chat') {
+          setChatMessages((prev) => {
+            if (prev.some((m) => m.id === event.message.id)) return prev;
+            return [...prev.slice(-79), event.message];
+          });
         } else if (event.type === 'prediction_scored') {
           setPredictionNotice(
             `Over ${event.over} scored: ${event.actualRuns} runs (${event.actualBucket})`
@@ -185,6 +202,7 @@ export function useMatchStream(matchId: string) {
     balls,
     scoreboard,
     leaderboard,
+    chatMessages,
     loading,
     error,
     connectionState,

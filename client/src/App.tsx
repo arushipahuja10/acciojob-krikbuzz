@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { Badge } from './components/ui/Badge';
 import { Card } from './components/ui/Card';
 import { useAuth } from './features/auth/AuthContext';
+import { FanChatPanel } from './features/chat/FanChatPanel';
 import { BallFeed } from './features/feed/BallFeed';
 import { PredictionsPanel } from './features/predictions/PredictionsPanel';
 import { ScoreboardCard } from './features/scoreboard/ScoreboardCard';
@@ -29,6 +30,7 @@ export function App() {
     balls,
     scoreboard,
     leaderboard,
+    chatMessages,
     loading,
     error,
     connectionState,
@@ -165,17 +167,7 @@ export function App() {
             )}
 
             {activeTab === 'chat' && (
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-vanilla">
-                    Live Fan Chat
-                  </h2>
-                  <Badge tone="shamrock">Phase 6</Badge>
-                </div>
-                <p className="text-xs text-vanilla/70 leading-relaxed">
-                  Real-time moderated stadium chat (5 msgs / 10s rate limit + AI toxicity shield). Arriving in Phase 6.
-                </p>
-              </Card>
+              <FanChatPanel matchId="demo" messages={chatMessages} />
             )}
 
             {activeTab === 'ask' && (
