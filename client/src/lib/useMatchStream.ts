@@ -7,6 +7,7 @@ import type {
   Match,
   WsServerEvent,
 } from '@krikbuzz/shared';
+import type { MatchVictoryResult } from '../features/scoreboard/VictoryOverlay';
 import { computeClientScoreboard } from './scoreboard';
 import { notifyWicket } from './wicketAlerts';
 
@@ -53,6 +54,11 @@ export function useMatchStream(matchId: string) {
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [caughtUpNotice, setCaughtUpNotice] = useState<string | null>(null);
   const [predictionNotice, setPredictionNotice] = useState<string | null>(null);
+  const [boundaryBurst, setBoundaryBurst] = useState<{
+    key: number;
+    type: 'four' | 'six';
+  } | null>(null);
+  const [victory, setVictory] = useState<MatchVictoryResult | null>(null);
   const [cachedAt, setCachedAt] = useState<string | null>(
     initialSnapshot?.savedAt ?? null
   );
@@ -74,6 +80,7 @@ export function useMatchStream(matchId: string) {
   const retryAttemptRef = useRef(0);
   const replayedThisConnectRef = useRef(0);
   const isReplayingRef = useRef(true);
+  const celebratedCycleRef = useRef<number | null>(null);
 
   // Reset state cleanly when switching to a different match
   const prevMatchIdRef = useRef(matchId);
@@ -90,6 +97,9 @@ export function useMatchStream(matchId: string) {
     setError(null);
     setCaughtUpNotice(null);
     setPredictionNotice(null);
+    setBoundaryBurst(null);
+    setVictory(null);
+    celebratedCycleRef.current = null;
     setLoading(!snap);
     setCachedAt(snap?.savedAt ?? null);
     lastSeqRef.current = snap?.balls.length
@@ -236,11 +246,79 @@ export function useMatchStream(matchId: string) {
               : prev
           );
 
-          // Trigger wicket push notification for live wickets (not historical replay)
-          if (!isReplayingRef.current && ball.isWicket) {
-            const nextBalls = [...ballsRef.current, ball];
-            const nextScoreboard = computeClientScoreboard(matchRef.current, nextBalls);
-            notifyWicket(ball, nextScoreboard).catch(() => undefined);
+          // Trigger live celebrations: boundary confetti, wicket push, and match victory
+          if (!isReplayingRef.current) {
+            const nextBalls = ballsRef.current.some((b) => b.seq === ball.seq)
+              ? ballsRef.current
+              : [...ballsRef.current, ball];
+
+            if (ball.runsOffBat === 4 || ball.runsOffBat === 6) {
+              setBoundaryBurst({
+                key: Date.now() + ball.seq,
+                type: ball.runsOffBat === 6 ? 'six' : 'four',
+              });
+            }
+
+            if (ball.isWicket) {
+              const nextScoreboard = computeClientScoreboard(matchRef.current, nextBalls);
+              notifyWicket(ball, nextScoreboard).catch(() => undefined);
+            }
+
+            const curMatch = matchRef.current;
+            if (
+              curMatch &&
+              ball.innings === 2 &&
+              celebratedCycleRef.current !== curMatch.cycle
+            ) {
+              const inn1 = nextBalls.filter((b) => b.innings === 1);
+              const inn2 = nextBalls.filter((b) => b.innings === 2);
+              const inn1Runs = inn1.reduce((s, b) => s + b.totalBallRuns, 0);
+              const inn1Wkts = inn1.filter((b) => b.isWicket).length;
+              const inn1Legal = inn1.filter((b) => b.legalBall).length;
+
+              const inn2Runs = inn2.reduce((s, b) => s + b.totalBallRuns, 0);
+              const inn2Wkts = inn2.filter((b) => b.isWicket).length;
+              const inn2Legal = inn2.filter((b) => b.legalBall).length;
+
+              const chased = inn2Runs >= inn1Runs + 1;
+              const endedAllOutOrOvers =
+                inn2Wkts >= 10 || inn2Legal >= curMatch.oversLimit * 6;
+
+              if (chased || endedAllOutOrOvers) {
+                celebratedCycleRef.current = curMatch.cycle;
+                const fmt = (r: number, w: number, l: number) =>
+                  `${r}/${w} (${Math.floor(l / 6)}.${l % 6})`;
+
+                const teamAScore = fmt(inn1Runs, inn1Wkts, inn1Legal);
+                const teamBScore = fmt(inn2Runs, inn2Wkts, inn2Legal);
+
+                let winnerShort = curMatch.teamAShort;
+                let winnerName = curMatch.teamA;
+                let marginText = `Won by ${inn1Runs - inn2Runs} runs`;
+
+                if (chased) {
+                  winnerShort = curMatch.teamBShort;
+                  winnerName = curMatch.teamB;
+                  const wktsLeft = Math.max(1, 10 - inn2Wkts);
+                  marginText = `Won by ${wktsLeft} wicket${wktsLeft === 1 ? '' : 's'}`;
+                } else if (inn2Runs === inn1Runs) {
+                  marginText = 'Match Tied!';
+                }
+
+                setVictory({
+                  matchId: curMatch.id,
+                  title: curMatch.title,
+                  winnerShort,
+                  winnerName,
+                  marginText,
+                  teamAShort: curMatch.teamAShort,
+                  teamAScore,
+                  teamBShort: curMatch.teamBShort,
+                  teamBScore,
+                  key: Date.now(),
+                });
+              }
+            }
           }
         } else if (event.type === 'commentary') {
           setBalls((prev) =>
@@ -363,6 +441,10 @@ export function useMatchStream(matchId: string) {
     if (!simulatedOffline) connectWs();
   }, [connectWs, fetchMatchMeta, simulatedOffline]);
 
+  const dismissVictory = useCallback(() => {
+    setVictory(null);
+  }, []);
+
   return {
     match,
     balls,
@@ -376,7 +458,10 @@ export function useMatchStream(matchId: string) {
     simulatedOffline,
     caughtUpNotice,
     predictionNotice,
+    boundaryBurst,
+    victory,
     cachedAt,
+    dismissVictory,
     toggleSimulatedOffline,
     retry,
   };

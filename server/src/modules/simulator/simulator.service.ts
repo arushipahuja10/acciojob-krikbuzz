@@ -311,7 +311,7 @@ class MatchSimulator {
         } finally {
           this.resetPending.delete(matchId);
         }
-      }, 6000);
+      }, 16_000);
       return;
     }
 

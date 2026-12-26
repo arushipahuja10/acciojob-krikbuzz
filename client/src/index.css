@@ -30,4 +30,25 @@
     background-color: var(--bg-surface);
     border: 1px solid var(--border-hairline);
   }
+
+  .flag-wave {
+    animation: krikbuzz-flag-wave 2.4s ease-in-out infinite;
+    transform-origin: left center;
+  }
+}
+
+@keyframes krikbuzz-flag-wave {
+  0%,
+  100% {
+    transform: perspective(600px) rotateY(-6deg) skewY(0deg) scaleX(1);
+  }
+  25% {
+    transform: perspective(600px) rotateY(4deg) skewY(-1.5deg) scaleX(1.02);
+  }
+  50% {
+    transform: perspective(600px) rotateY(8deg) skewY(1deg) scaleX(0.99);
+  }
+  75% {
+    transform: perspective(600px) rotateY(-2deg) skewY(1.5deg) scaleX(1.01);
+  }
 }

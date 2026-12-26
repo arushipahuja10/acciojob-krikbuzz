@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Bell, BellOff, Play, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { Bell, BellOff, Play, RefreshCw, Sparkles, Wifi, WifiOff } from 'lucide-react';
 import type { Ball, InningsScoreboard, Match } from '@krikbuzz/shared';
 import { Card } from '../../components/ui/Card';
+import { ConfettiBurst } from '../../components/ui/ConfettiBurst';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { TeamFlag } from '../../components/ui/TeamFlag';
 import type { ConnectionState } from '../../lib/useMatchStream';
 import {
   getSavedWicketAlertsEnabled,
@@ -14,6 +16,7 @@ interface ScoreboardCardProps {
   match: Match | null;
   scoreboard: InningsScoreboard;
   lastBall: Ball | undefined;
+  boundaryBurst: { key: number; type: 'four' | 'six' } | null;
   loading: boolean;
   connectionState: ConnectionState;
   simulatedOffline: boolean;
@@ -63,6 +66,7 @@ export function ScoreboardCard({
   match,
   scoreboard,
   lastBall,
+  boundaryBurst,
   loading,
   connectionState,
   simulatedOffline,
@@ -117,14 +121,19 @@ export function ScoreboardCard({
   const batters = [scoreboard.striker, scoreboard.nonStriker].filter(Boolean);
 
   return (
-    <Card className="overflow-hidden border-t-[3px] border-t-moss">
+    <Card className="relative overflow-hidden border-t-[3px] border-t-moss">
+      <ConfettiBurst
+        triggerKey={boundaryBurst?.key ?? null}
+        intensity={boundaryBurst?.type ?? 'four'}
+      />
       {/* Editorial Match Header Strip */}
       <div className="bg-[#eaf0ec] dark:bg-[#0e3240] px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-crimson dark:text-paradise shrink-0">
-            T20
-          </span>
-          <span className="text-ink-muted" aria-hidden="true">•</span>
+          <div className="flex items-center gap-1 shrink-0">
+            <TeamFlag teamShort={match?.teamAShort ?? 'RCB'} size="sm" />
+            <span className="text-[10px] font-bold text-ink-muted">vs</span>
+            <TeamFlag teamShort={match?.teamBShort ?? 'MMV'} size="sm" />
+          </div>
           <h1 className="truncate text-xs sm:text-sm font-bold text-ink-primary">
             {match?.title ?? 'Royal Challengers vs Mumbai Mavericks'}
           </h1>
@@ -223,13 +232,7 @@ export function ScoreboardCard({
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-extrabold tracking-tight text-white ${
-                scoreboard.innings === 1 ? 'bg-crimson' : 'bg-maastricht ring-1 ring-meat-brown'
-              }`}
-            >
-              {scoreboard.battingTeam}
-            </div>
+            <TeamFlag teamShort={scoreboard.battingTeam} size="md" />
 
             <div>
               <div className="flex items-baseline gap-2.5">
@@ -270,13 +273,14 @@ export function ScoreboardCard({
               <span
                 role="status"
                 aria-live="polite"
-                className={`inline-block rounded px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${
+                className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-extrabold uppercase tracking-wider shadow-sm animate-bounce ${
                   lastBall?.runsOffBat === 6
                     ? 'bg-meat-brown text-maastricht'
                     : 'bg-shamrock text-white'
                 }`}
               >
-                {lastBall?.runsOffBat === 6 ? 'Six!' : 'Four!'}
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {lastBall?.runsOffBat === 6 ? 'Maximum 6!' : 'Boundary 4!'}
               </span>
             )}
           </div>

@@ -9,6 +9,7 @@ import { NewsSidebar } from './features/news/NewsSidebar';
 import { PredictionsPanel } from './features/predictions/PredictionsPanel';
 import { FullScorecard } from './features/scoreboard/FullScorecard';
 import { ScoreboardCard } from './features/scoreboard/ScoreboardCard';
+import { VictoryOverlay } from './features/scoreboard/VictoryOverlay';
 import { useMatchStream } from './lib/useMatchStream';
 
 type MatchTab = 'commentary' | 'scorecard';
@@ -64,7 +65,10 @@ export function App() {
     simulatedOffline,
     caughtUpNotice,
     predictionNotice,
+    boundaryBurst,
+    victory,
     cachedAt,
+    dismissVictory,
     toggleSimulatedOffline,
     retry,
   } = useMatchStream(selectedMatchId);
@@ -132,6 +136,7 @@ export function App() {
             match={match}
             scoreboard={scoreboard}
             lastBall={lastBall}
+            boundaryBurst={boundaryBurst}
             loading={loading}
             connectionState={connectionState}
             simulatedOffline={simulatedOffline}
@@ -231,6 +236,8 @@ export function App() {
         {/* Box 3 (Extreme Right): Collapsible Cricket News Card */}
         <NewsSidebar open={newsOpen} onToggle={() => setNewsOpen((prev) => !prev)} />
       </div>
+
+      <VictoryOverlay victory={victory} onClose={dismissVictory} />
     </AppShell>
   );
 }
