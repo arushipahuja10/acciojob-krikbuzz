@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
+import { checkDbHealth, lastDbError } from './config/db.js';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { aiRouter } from './modules/ai/ai.routes.js';
@@ -28,6 +29,14 @@ export function createApp() {
   // Required contract: GET /api/health -> { "status": "ok" }
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  app.get('/api/health/db', async (_req, res) => {
+    const ok = await checkDbHealth();
+    res.status(ok ? 200 : 503).json({
+      ok,
+      ...(ok ? {} : { error: lastDbError ?? 'Database unreachable' }),
+    });
   });
 
   app.use('/api/auth', authRouter);
