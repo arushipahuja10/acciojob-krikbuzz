@@ -1,0 +1,53 @@
+databases:
+  - name: krikbuzz-db
+    plan: free
+    databaseName: krikbuzz
+    user: krikbuzz
+
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN
+        value: "*"
+      - key: AUTH_MODE
+        value: local
+      - key: ADMIN_EMAILS
+        value: admin@krikbuzz.live
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: SIMULATOR_INTERVAL_MS
+        value: "2500"
+      - key: ENABLE_DEMO_SIMULATOR
+        value: "true"
+      - key: REDIS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false

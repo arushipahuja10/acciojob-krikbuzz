@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import type { Redis } from 'ioredis';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Ball, WsServerEvent } from '@krikbuzz/shared';
+import { env } from '../../config/env.js';
 import { createRedisSubscriber, getRedisClient } from '../../config/redis.js';
 import { getBallsSince } from '../matches/matches.service.js';
 
@@ -35,6 +36,13 @@ class WsHub {
 
   async enableRedisPubSub(): Promise<boolean> {
     if (this.redisEnabled) return true;
+    if (
+      !env.REDIS_URL ||
+      (env.NODE_ENV === 'production' && env.REDIS_URL.includes('localhost'))
+    ) {
+      console.log('[ws] Redis URL not set for production; running in single-instance mode.');
+      return false;
+    }
     try {
       const pub = getRedisClient();
       if (pub.status === 'wait') await pub.connect();
