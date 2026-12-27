@@ -1,9 +1,3 @@
-databases:
-  - name: krikbuzz-db
-    plan: free
-    databaseName: krikbuzz
-    user: krikbuzz
-
 services:
   - type: web
     name: krikbuzz-live
@@ -14,9 +8,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: krikbuzz-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CLIENT_ORIGIN
